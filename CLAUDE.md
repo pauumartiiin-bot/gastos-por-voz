@@ -25,7 +25,9 @@ iPhone (esta app, GitHub Pages, instalada en pantalla de inicio)
   vez y se guarda solo en el dispositivo (localStorage). Las claves (Groq, Anthropic) viven en las
   Propiedades del script de Apps Script. La URL del endpoint no es secreta y puede ir en `config.js`.
 - **Sin frameworks ni build.** HTML, CSS y JavaScript sin dependencias, para que se sirva tal cual en GitHub Pages.
-- **No romper la v1.** En Apps Script, `doGet` y los archivos existentes (`Codigo.gs`, `Registros.gs`,
+- **Sin página web en Apps Script (fase 26).** `doGet` está retirado (`doGetAntigua_`, privada) y no se vuelve a abrir: servir una página
+  con `HtmlService` permite llamar desde el navegador, sin token, a toda función que no termine en `_`. Solo entra `doPost`.
+- **No romper la v1.** En Apps Script, los archivos existentes (`Codigo.gs`, `Registros.gs`,
   `Prompt.gs`, `Validacion.gs`, `Index.html`, `Pruebas.gs`) no se modifican en esta fase. Lo nuevo va en
   archivos nuevos. **Única excepción (fase 20, confirmada por Pau):** 4 líneas de `Código.gs` para que la v1 trabaje
   con la hoja de cada persona (`libro_`, `apuntarDeshacer_` y dos en `deshacer`; detalle en «Fase 20»). Nada más.
@@ -112,6 +114,7 @@ Reglas:
 ```
 index.html              página: token, crear (dictar → vista previa → guardar / corregir / deshacer, y nuevo gasto, ingreso o categoría), mes, ahorro, mis registros, ajustes
 styles.css              estilos; colores como variables CSS para tema claro y oscuro
+tema.js                 elige el tema antes de pintar (aparte por la CSP)
 app.js                  lógica del cliente (tema, vistas, detección de silencio, llamadas a la API)
 config.js               URL del endpoint de Apps Script (no secreta)
 manifest.webmanifest    para instalarla como app (display: standalone)
@@ -162,6 +165,15 @@ README.md               README de portfolio (fase 6.5)
   deshace la última acción). Se oculta a los 8 s (`MS_NOTIFICACION`) o al deslizarla hacia abajo (fase 18.1).
 
 ## Estado actual
+**Fase 26 — Seguridad (v2.21) — hecha, pendiente de publicar.** Repaso de las dos apps con una lista de 14 pruebas (25 dic 2026):
+- **`doGet` retirado** en `Código.gs` (publicado el 25 dic 2026; ver «Reglas»).
+- **Tope diario de IA:** 150 usos por persona y día (`contarUsoIA_`, `Api.gs`) para `dictar`, `transcribir` e `interpretar`. Se cuenta
+  antes de llamar a Groq o a Anthropic, con cerrojo, en la propiedad `USOS_IA:<nombre>`. Las evaluaciones del editor no cuentan.
+- **CSP** en `index.html`: solo código propio, los tipos de Google Fonts y el servidor de Apps Script. Por eso no puede haber `<script>` ni
+  `style="…"` dentro de la página: el tema va en `tema.js` y los bloques en columna, en `styles.css`. Si se añade un servicio, va a la lista.
+- `?v=` 7.25.0. Probado en local con un Google simulado (12 casos del tope) y la CSP real: cuatro pantallas, guardar y deshacer sin
+  bloqueos; código incrustado y envío a otro sitio, bloqueados; el servidor real responde. Falta el micrófono en el iPhone.
+
 **Fase 25 — Diseño «agua y cristal» (v2.20) — hecha.** Publicada el 23 dic 2026. Elegido por Pau entre prototipos el 23 dic 2026, para todas las
 personas. `?v=` 7.24.0. Solo cambian `index.html`, `styles.css` y `app.js`: ni la hoja, ni Apps Script, ni las llamadas a la API. Probado en local
 con un servidor simulado y datos inventados, en claro, oscuro y a 320 px: dictado simulado, guardar, deshacer, editor de «Mes», previstos, mes en
@@ -738,8 +750,8 @@ conjunto será otra fase (`USUARIOS` guarda un objeto por persona: hay sitio par
   - `deshacer`: `props.getProperty('ULTIMO')` → `props.getProperty(claveUltimo_())` y
     `props.deleteProperty('ULTIMO')` → `props.deleteProperty(claveUltimo_())`.
   - `apuntarDeshacer_`: `.setProperty('ULTIMO', …)` → `.setProperty(claveUltimo_(), …)`.
-  Sin tocar: `tokenValido_`, `exigirToken_`, `generarToken`, `mostrarToken`, `doGet` y `leerAjustes` (app web antigua, solo
-  de Pau). **Orden:** primero `Usuarios.gs`, después estas líneas (si no, `libro_` no encuentra `HOJA_PETICION_`).
+  Sin tocar en esa fase: `tokenValido_`, `exigirToken_`, `generarToken`, `mostrarToken`, `doGet` y `leerAjustes` (app web antigua,
+  solo de Pau; `doGet` se retiró en la fase 26). **Orden:** primero `Usuarios.gs`, después estas líneas (si no, `libro_` no encuentra `HOJA_PETICION_`).
 - **Por persona:** el Deshacer (`claveUltimo_`: `ULTIMO` para Pau, `ULTIMO:<nombre>` para los demás; lo usan la v1,
   `Guardar.gs` y nada más en marcha; las `probar…()` siguen con `ULTIMO` porque trabajan con la hoja de Pau) y la caché del
   vocabulario de Whisper (`claveVocabulario_`: la de siempre + `:<ID de la hoja>`). Del servidor, sin cambios:

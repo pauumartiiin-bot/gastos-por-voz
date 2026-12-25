@@ -2,20 +2,14 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
+  <!-- Solo se carga y se ejecuta lo de esta lista: un código extraño no podría ejecutarse ni enviar el token a otro sitio -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; manifest-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Gastos por voz</title>
 
-  <!-- Tema antes de pintar nada, para evitar un parpadeo del tema equivocado -->
-  <script>
-    (function () {
-      var t = null;
-      try { t = localStorage.getItem('gastos_tema'); } catch (e) {}
-      if (t !== 'claro' && t !== 'oscuro') {
-        t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
-      }
-      document.documentElement.dataset.tema = t;
-    })();
-  </script>
+  <!-- Se ejecuta antes de pintar nada, para evitar un parpadeo del tema equivocado -->
+  <script src="tema.js?v=7.25.0"></script>
 
   <!-- Instalable en la pantalla de inicio: se abre sin las barras de Safari -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -30,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap">
   <!-- ?v= obliga al navegador a descargar los archivos nuevos en cada versión -->
-  <link rel="stylesheet" href="styles.css?v=7.24.0">
+  <link rel="stylesheet" href="styles.css?v=7.25.0">
 </head>
 <body>
   <div class="manchas" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -48,7 +42,7 @@
     <section id="vista-token" class="tarjeta oculto" aria-labelledby="titulo-token">
       <h2 id="titulo-token">Conecta la app</h2>
       <p class="aviso">Pega el token de tu Apps Script. Se guarda solo en este dispositivo.</p>
-      <form id="form-token" style="display: flex; flex-direction: column; gap: 14px">
+      <form id="form-token">
         <label class="campo" for="campo-token">Token
           <input id="campo-token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
         </label>
@@ -57,7 +51,7 @@
     </section>
 
     <!-- Dictar -->
-    <section id="vista-dictar" class="oculto" style="display: flex; flex-direction: column; gap: 20px">
+    <section id="vista-dictar" class="oculto">
       <div id="marea-crear" class="grabar con-marea">
         <button id="boton" class="btn-grabar" type="button" aria-label="Grabar">
           <svg class="icono-micro" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/></svg>
@@ -77,7 +71,7 @@
           <span id="importe" class="importe"></span>
         </div>
         <div id="chips" class="chips"></div>
-        <div id="avisos" style="display: flex; flex-direction: column; gap: 10px"></div>
+        <div id="avisos"></div>
         <button id="guardar" class="btn-primario" type="button">Guardar</button>
         <div class="fila">
           <button id="corregir" class="btn-suave" type="button">Corregir por voz</button>
@@ -197,7 +191,7 @@
     </section>
 
     <!-- Mes: solo lectura; las cifras las calculan las fórmulas de la hoja (fase 7) -->
-    <section id="vista-mes" class="oculto" style="display: flex; flex-direction: column; gap: 16px">
+    <section id="vista-mes" class="oculto">
       <div id="marea-mes" class="mes-cabecera con-marea" aria-label="Mes elegido">
         <div class="mes-nav">
           <button id="mes-anterior" class="icono-btn" type="button" aria-label="Mes anterior" disabled>
@@ -232,7 +226,7 @@
     </section>
 
     <!-- Ahorro (fase 16): cuenta conjunta. Los totales y el progreso los calcula la hoja (pestaña Objetivos) -->
-    <section id="vista-ahorro" class="oculto" style="display: flex; flex-direction: column; gap: 16px">
+    <section id="vista-ahorro" class="oculto">
       <div id="marea-ahorro" class="ahorro-cabecera con-marea" aria-label="Total ahorrado">
         <p class="ahorro-etiqueta">Ahorrado</p>
         <p id="ahorro-total" class="ahorro-total">—</p>
@@ -292,7 +286,7 @@
     </section>
 
     <!-- Mis registros + ajustes -->
-    <section id="vista-registros" class="oculto" style="display: flex; flex-direction: column; gap: 20px">
+    <section id="vista-registros" class="oculto">
       <p id="estado-registros" class="estado" role="status" aria-live="polite"></p>
 
       <section class="seccion" aria-labelledby="titulo-recurrentes">
@@ -343,7 +337,7 @@
     </button>
   </nav>
 
-  <script src="config.js?v=7.24.0"></script>
-  <script src="app.js?v=7.24.0"></script>
+  <script src="config.js?v=7.25.0"></script>
+  <script src="app.js?v=7.25.0"></script>
 </body>
 </html>
