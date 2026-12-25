@@ -393,6 +393,11 @@ visto es instantáneo gracias a la caché, que se actualiza por detrás.
   como yo y es editor de las dos hojas.
 - **Validación en el servidor**: no se confía en lo que llega del navegador ni en lo que devuelve el modelo.
 - **La salida del modelo se pinta con `textContent`**, nunca con `innerHTML`.
+- **Política de contenido (CSP).** La página solo ejecuta su propio código y solo envía datos al servidor de Apps Script: aunque
+  se colara código extraño, no podría ejecutarse ni mandar el token a otro sitio.
+- **Tope diario de uso de la IA por persona** (150). Si alguien consiguiera un token, el gasto tendría un límite.
+- **El servidor es solo una API.** Apps Script deja llamar desde el navegador a las funciones públicas si el proyecto sirve una
+  página web; por eso retiré la de la primera versión.
 - **Los errores no exponen claves, trazas ni las respuestas de Groq o Anthropic.**
 
 ## Limitaciones y siguientes pasos
@@ -431,6 +436,7 @@ privado, porque las pruebas usaban datos reales.*
 ```
 index.html              página: token, crear (dictar, nuevo gasto, ingreso o categoría), mes, ahorro, mis registros y ajustes
 styles.css              estilos; colores como variables para tema claro y oscuro
+tema.js                 elige el tema claro u oscuro antes de pintar
 app.js                  lógica del cliente: grabación, vistas, llamadas a la API
 config.js               URL del endpoint de Apps Script (no es secreta)
 manifest.webmanifest    para instalarla en la pantalla de inicio

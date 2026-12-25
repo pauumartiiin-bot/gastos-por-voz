@@ -100,6 +100,13 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 .oculto { display: none !important; }
 
+/* Bloques en columna */
+#form-token, #vista-dictar, #avisos, #vista-mes, #vista-ahorro, #vista-registros { display: flex; flex-direction: column; }
+#avisos { gap: 10px; }
+#form-token { gap: 14px; }
+#vista-mes, #vista-ahorro { gap: 16px; }
+#vista-dictar, #vista-registros { gap: 20px; }
+
 /* Fondo: tres manchas de color muy suaves, para que las tarjetas tengan algo que dejar pasar */
 .manchas { position: fixed; z-index: -1; inset: -10vh -20vw; background: var(--fondo); overflow: hidden; pointer-events: none; }
 .manchas i { position: absolute; width: 90vmax; height: 90vmax; border-radius: 50%; background: radial-gradient(closest-side, var(--mancha), transparent); }
