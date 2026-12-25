@@ -165,7 +165,7 @@ README.md               README de portfolio (fase 6.5)
   deshace la última acción). Se oculta a los 8 s (`MS_NOTIFICACION`) o al deslizarla hacia abajo (fase 18.1).
 
 ## Estado actual
-**Fase 26 — Seguridad (v2.21) — hecha, pendiente de publicar.** Repaso de las dos apps con una lista de 14 pruebas (25 dic 2026):
+**Fase 26 — Seguridad (v2.21) — hecha.** Página publicada el 25 dic 2026. Repaso de las dos apps con una lista de 14 pruebas (25 dic 2026):
 - **`doGet` retirado** en `Código.gs` (publicado el 25 dic 2026; ver «Reglas»).
 - **Tope diario de IA:** 150 usos por persona y día (`contarUsoIA_`, `Api.gs`) para `dictar`, `transcribir` e `interpretar`. Se cuenta
   antes de llamar a Groq o a Anthropic, con cerrojo, en la propiedad `USOS_IA:<nombre>`. Las evaluaciones del editor no cuentan.
