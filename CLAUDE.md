@@ -23,7 +23,7 @@ iPhone (esta app, GitHub Pages, instalada en pantalla de inicio)
 ## Reglas que no se negocian
 - **Ningún secreto en el repo.** El repo es público. El token de la API lo introduce el usuario la primera
   vez y se guarda solo en el dispositivo (localStorage). Las claves (Groq, Anthropic) viven en las
-  Propiedades del script de Apps Script. La URL del endpoint no es secreta y puede ir en `config.js`.
+  Propiedades del script de Apps Script, y también la clave y el nombre del banco (fase 27). La URL del endpoint no es secreta y puede ir en `config.js`.
 - **Sin frameworks ni build.** HTML, CSS y JavaScript sin dependencias, para que se sirva tal cual en GitHub Pages.
 - **Sin página web en Apps Script (fase 26).** `doGet` está retirado (`doGetAntigua_`, privada) y no se vuelve a abrir: servir una página
   con `HtmlService` permite llamar desde el navegador, sin token, a toda función que no termine en `_`. Solo entra `doPost`.
@@ -139,6 +139,8 @@ backend/Previstos.gs    acción previsto (fase 14): comisiones previstas de un m
 backend/Usuarios.gs     fase 20: la persona de cada petición, plantilla, altas y bajas, migraciones en todas las hojas; se copia a mano
 backend/Conjunta.gs     fase 21: ahorro conjunto entre dos personas (la cuenta, sus reglas, altas y bajas); se copia a mano
 backend/Excepciones.gs  fases 23 y 24: las veces y el importe de un recurrente solo en un mes (pestaña Excepciones, Pagos, cambio de precio, huérfanas); se copia a mano
+backend/Banco.gs        fase 27: prueba de conexión con el banco, solo lectura y solo desde el editor; se copia a mano
+banco.html, banco.js    fase 27: a donde vuelve el banco tras dar permiso; solo enseña el código para copiarlo
 docs/                   capturas del README (generadas con datos inventados) e HISTORIAL.md (fases, decisiones y pruebas)
 CLAUDE.md               este archivo
 README.md               README de portfolio (fase 6.5)
@@ -169,6 +171,7 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
 
 ## Estado actual
 Versión 2.21 (fase 26), publicada el 25 dic 2026. Falta probar el micrófono en el iPhone con la política de contenido.
+Fase 27 (prueba de conexión con el banco) en pruebas: no cambia la app ni la hoja; con su resultado se decide la fase 28.
 Las decisiones y las pruebas de cada fase están en `docs/HISTORIAL.md`: cuando aquí pone «Fase N», es allí. Antes de cambiar
 una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la versión y lo pendiente.
 
