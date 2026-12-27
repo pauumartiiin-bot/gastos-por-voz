@@ -4,6 +4,13 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
+**Arreglo de Ahorros (27 dic 2026) — hecho.** Publicado por Pau el mismo día. Desde la fase 22 había dos `mesDeFecha_` distintas, en `Ahorros.gs` y en
+`Guardar.gs`. Apps Script comparte los nombres entre archivos y la última pisa a la otra: apuntar, editar o borrar un movimiento propio daba error
+**después de guardarlo** (si se repetía, quedaba duplicado), y programar uno a futuro no se guardaba. La de `Ahorros.gs` pasa a llamarse
+`mesDeFechaAhorro_`; `Guardar.gs` no cambia. Probado en local con el código de Apps Script y datos inventados: 7 de 9 casos fallaban antes y
+ninguno después, en los dos órdenes de carga; no queda ningún otro nombre repetido en el proyecto. Sin cambios en la hoja ni en la web.
+Para probarlo en Apps Script: `probarAhorros()`, `probarEditarAhorro()` y `probarProgramados()`.
+
 **Fase 26 — Seguridad (v2.21) — hecha.** Página publicada el 25 dic 2026. Repaso de las dos apps con una lista de 14 pruebas (25 dic 2026):
 - **`doGet` retirado** en `Código.gs` (publicado el 25 dic 2026; ver «Reglas»).
 - **Tope diario de IA:** 150 usos por persona y día (`contarUsoIA_`, `Api.gs`) para `dictar`, `transcribir` e `interpretar`. Se cuenta

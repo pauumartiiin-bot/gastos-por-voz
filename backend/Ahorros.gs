@@ -111,7 +111,7 @@ function apuntarAhorro_(p) {
   });
   if (r.ok === false) return r;
   // El mes que cambia (para que la app lo vuelva a pedir) y los totales ya recalculados: un viaje en vez de dos.
-  return Object.assign(r, { mes: cuentaEnMes_(tipo, quien) ? mesDeFecha_(libro, fecha, zona) : null,
+  return Object.assign(r, { mes: cuentaEnMes_(tipo, quien) ? mesDeFechaAhorro_(libro, fecha, zona) : null,
                             ahorros: ahorrosDe_(libro) });
 }
 
@@ -138,7 +138,7 @@ function borrarAhorro_(p) {
     // aJSON_ (v1) guarda las fechas como número de serie para que Deshacer las escriba igual.
     apuntarDeshacer_('Movimiento de ahorro «' + valores[4] + '» recuperado', [{ op: 'fila', hoja: AHO_HOJA_, valores: valores.map(aJSON_) }]);
     return { id: id, desc: '«' + valores[4] + '» borrado de Ahorros',
-             mes: cuentaEnMes_(tipo, String(valores[3])) ? mesDeFecha_(libro, textoFecha_(valores[1], zona), zona) : null };
+             mes: cuentaEnMes_(tipo, String(valores[3])) ? mesDeFechaAhorro_(libro, textoFecha_(valores[1], zona), zona) : null };
   });
   if (r.ok === false) return r;
   return Object.assign(r, { ahorros: ahorrosDe_(libro) });
@@ -256,7 +256,7 @@ function unAnoDespues_(iso) {
  * vería. Mensaje, o null. Lo de la pareja, el saldo inicial y lo que ya ha pasado no se comprueban.
  */
 function fueraDeMeses_(libro, tipo, quien, fecha, hoy, zona) {
-  if (!cuentaEnMes_(tipo, quien) || fecha <= hoy || mesDeFecha_(libro, fecha, zona)) return null;
+  if (!cuentaEnMes_(tipo, quien) || fecha <= hoy || mesDeFechaAhorro_(libro, fecha, zona)) return null;
   return 'Ese mes aún no está en la pestaña Meses: añádelo antes de programar algo tuyo en él.';
 }
 
@@ -265,8 +265,8 @@ function cuentaEnMes_(tipo, quien) {
   return quien === 'yo' && tipo !== 'inicial';
 }
 
-/** Etiqueta del mes cuyo periodo (fase 13) contiene la fecha, o null. */
-function mesDeFecha_(libro, fecha, zona) {
+/** Etiqueta del mes cuyo periodo (fase 13) contiene la fecha, o null. No repetir nombres: «mesDeFecha_» es de Guardar.gs. */
+function mesDeFechaAhorro_(libro, fecha, zona) {
   const m = mesesDeLaHoja_(libro, zona).filter((x) => x.periodo_inicio && x.periodo_inicio <= fecha && fecha <= x.periodo_fin)[0];   // Mes.gs
   return m ? m.etiqueta : null;
 }
@@ -354,7 +354,7 @@ function probarAhorros_() {
   const objAntes = filasObjetivos_(obj);
   const objFormatos = obj.getRange(2, 1, Math.max(objAntes.length, 1), 5).getNumberFormats();
   const ids = [];
-  const mes = mesDeFecha_(libro, hoy, zona);
+  const mes = mesDeFechaAhorro_(libro, hoy, zona);
   const cab = () => mes_({ etiqueta: mes }).cabecera;   // Mes.gs
   const apuntar = (p) => { const r = apuntarAhorro_(Object.assign({ fecha: hoy, concepto: 'Prueba 16' }, p)); if (r.id) ids.push(r.id); return r; };
   try {
@@ -513,7 +513,7 @@ function editarAhorro_(p) {
                      quien: () => nombreQuien(antes.quien) + ' → ' + nombreQuien(despues.quien) };
     // Los meses que cambian (el de antes y el de ahora, si cuentan en un mes), para que la app los vuelva a pedir.
     const meses = [[antes.quien, antes.fecha], [despues.quien, despues.fecha]]
-      .filter(([q]) => cuentaEnMes_(tipo, q)).map(([, fecha]) => mesDeFecha_(libro, fecha, zona)).filter((m, i, a) => m && a.indexOf(m) === i);
+      .filter(([q]) => cuentaEnMes_(tipo, q)).map(([, fecha]) => mesDeFechaAhorro_(libro, fecha, zona)).filter((m, i, a) => m && a.indexOf(m) === i);
     return { id: id, desc: '«' + despues.concepto + '»: ' + cambia.map((k) => textos[k]()).join(' · '), meses: meses };
   });
   if (r.ok === false) return r;
@@ -535,7 +535,7 @@ function probarEditarAhorro_() {
   const token = props.getProperty('TOKEN');
   const ultimo = props.getProperty('ULTIMO');
   const filasAntes = hoja.getLastRow();
-  const mes = mesDeFecha_(libro, hoy, zona);
+  const mes = mesDeFechaAhorro_(libro, hoy, zona);
   const cab = () => mes_({ etiqueta: mes }).cabecera;   // Mes.gs
   const ids = [];
   const valor = (id, col) => { const f = buscarFilaPorId_(hoja, id); return f > 0 ? hoja.getRange(f, col).getValue() : null; };
@@ -626,7 +626,7 @@ function probarProgramados_() {
     // 3. Aportación mía de 100 a 200 días: el total no cambia, «Programado» +100 y el mes de su fecha +100.
     const a1 = leer();
     const fecha200 = sumarDias_(hoy, 200);
-    const mes200 = mesDeFecha_(libro, fecha200, zona);
+    const mes200 = mesDeFechaAhorro_(libro, fecha200, zona);
     let ap = null;
     if (!mes200) {
       const r = apuntarAhorro_({ tipo: 'aportación', quien: 'yo', importe: 100, fecha: fecha200 });
