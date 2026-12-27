@@ -142,6 +142,7 @@ backend/Excepciones.gs  fases 23 y 24: las veces y el importe de un recurrente s
 docs/                   capturas del README (generadas con datos inventados) e HISTORIAL.md (fases, decisiones y pruebas)
 CLAUDE.md               este archivo
 README.md               README de portfolio (fase 6.5)
+SEGURIDAD.md            lista de comprobación de seguridad y resultado del último repaso
 ```
 
 ## Diseño (fase 6.3)
