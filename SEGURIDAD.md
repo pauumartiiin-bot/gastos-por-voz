@@ -17,6 +17,7 @@ puede hacer alguien que solo tenga el enlace? Que todo salga bien no demuestra q
 | Engañar a la IA | Lo que propone el modelo se valida y no se guarda sin confirmar | Bien |
 | Código en un texto | Nada de `innerHTML`; la CSP bloquea lo incrustado | Bien |
 | Fórmulas en la hoja | Un nombre no puede empezar por `=`, `+`, `-` ni `@` | Bien en el código de este repositorio |
+| Conexión con el banco (fase 27) | Leer `Banco.gs`: solo pide movimientos; la clave está en las Propiedades y no sale en los errores; el código de vuelta va atado a un estado al azar | Bien en el código (27 dic 2026). Falta probarlo con el banco real |
 | Archivos subidos | Solo audio, con lista de formatos y tamaño máximo | Bien |
 
 No aplican: precios, pagos, cupones, roles al registrarse y SQL.

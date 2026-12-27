@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <!-- Fase 27: a esta página vuelve el banco tras dar permiso. Solo enseña el código para copiarlo: no lo envía ni lo guarda -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Conexión con el banco</title>
+  <script src="tema.js?v=7.25.0"></script>
+  <link rel="stylesheet" href="styles.css?v=7.25.0">
+</head>
+<body>
+  <main class="app">
+    <section class="tarjeta" aria-labelledby="titulo">
+      <h2 id="titulo">Conexión con el banco</h2>
+      <p id="mensaje" class="aviso">Esta página enseña el código que da el banco al volver. Ahora no hay ninguno.</p>
+      <div id="con-codigo" class="editor oculto">
+        <label class="campo">Código
+          <input id="codigo" type="text" readonly></label>
+        <button id="copiar" class="btn-primario" type="button">Copiar código</button>
+        <p id="estado" class="estado" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+  </main>
+  <script src="banco.js?v=7.25.0"></script>
+</body>
+</html>

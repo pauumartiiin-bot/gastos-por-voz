@@ -4,6 +4,30 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
+**Fase 27 — Prueba de conexión con el banco — en pruebas.** Objetivo: que los pagos con tarjeta entren solos y a mano queden solo los de
+efectivo. Antes de construirlo, se mide con datos reales, **sin guardar nada**: si conecta, cuánto tarda en salir un pago y cuántos movimientos
+reconoce la hoja sola. No cambian la hoja, la app ni `doPost`: todo se ejecuta desde el editor (no hace falta publicar una versión nueva).
+Decisiones (confirmadas por Pau, con las recomendaciones):
+- **Enable Banking**, gratis para cuentas propias en modo restringido. GoCardless Bank Account Data no admite altas nuevas. Descartada la
+  automatización «Transacción» de Atajos: solo ve los pagos con el móvil en tienda, no la tarjeta física, lo online, los recibos ni los Bizum.
+- **Solo lectura, y solo la cuenta de Pau** por ahora. La clave del banco se escribe en su web; aquí llega un permiso que caduca (180 días como
+  mucho) y que `quitarBanco()` retira.
+- **La vuelta del banco es `banco.html`** (GitHub Pages), porque `doGet` está retirado (fase 26). Enseña «estado.código» para copiarlo en
+  `BANCO_CODIGO`; no lo envía ni lo guarda, y lo quita de la dirección. `terminarConexionBanco()` comprueba que el estado es el de la última
+  `conectarBanco()` y que no ha pasado una hora. Sin la clave privada, el código no sirve.
+- **Emparejar sin IA** (`emparejarBanco_`, sin red): cargo fijo = importe exacto, 5 días de margen y una sola regla posible (una de varias
+  veces admite tantos movimientos como veces); ya apuntado = importe exacto y 3 días; lo ambiguo, a dudas. Los cargos salen de `mes_`, así que
+  traen las veces y los importes de cada mes (fases 23 y 24). Se enseñan también los «casi» (hasta 10 días) para ajustar el margen con datos.
+- **Unas 4 consultas automáticas al día** por banco: el informe dice cuántas gasta y `probarEmparejado()` no gasta ninguna.
+- El informe lista comercios e importes en el registro de Apps Script, que solo ve Pau; la última línea es la que se puede compartir.
+
+Funciones: `probarEmparejado()`, `conectarBanco()`, `terminarConexionBanco()`, `probarBanco()` y `quitarBanco()`. Propiedades: `BANCO_NOMBRE`,
+`BANCO_APP_ID`, `BANCO_CLAVE`, `BANCO_CODIGO`; las escribe el código: `BANCO_ESTADO` y `BANCO_SESION`.
+Probado en local: `probarEmparejado()` todo ✅ (13 casos de emparejado, código de vuelta, clave y movimiento); con una API simulada que comprueba la
+firma de cada petición, conectar, código ajeno, dos páginas de movimientos, límite del banco, banco caído, clave mala y quitar, con la hoja y el
+Deshacer idénticos después; y `banco.html` en claro y oscuro con su CSP, sin peticiones a otros sitios. **Falta el banco de verdad:** la API real no
+se ha podido probar desde aquí.
+
 **Arreglo de Ahorros (27 dic 2026) — hecho.** Publicado por Pau el mismo día. Desde la fase 22 había dos `mesDeFecha_` distintas, en `Ahorros.gs` y en
 `Guardar.gs`. Apps Script comparte los nombres entre archivos y la última pisa a la otra: apuntar, editar o borrar un movimiento propio daba error
 **después de guardarlo** (si se repetía, quedaba duplicado), y programar uno a futuro no se guardaba. La de `Ahorros.gs` pasa a llamarse

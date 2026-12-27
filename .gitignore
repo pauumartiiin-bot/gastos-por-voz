@@ -1,0 +1,6 @@
+# Claves y exportaciones: nunca al repositorio (es público)
+*.pem
+*.key
+*.csv
+*.xlsx
+.env
