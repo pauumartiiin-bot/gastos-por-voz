@@ -1020,3 +1020,34 @@ function aplicarFase19() {
                (v[5] > 0 ? ' · progreso ' + Math.round(v[7] * 1000) / 10 + ' % (con lo programado ' + Math.round(v[12] * 1000) / 10 + ' %)' : ''));
   });
 }
+
+/**
+ * Fase 28: pestaña «Banco», un movimiento del banco por fila (Bandeja.gs). No la lee ninguna fórmula, así que no cambia ningún
+ * total. Se crea en todas las hojas para que tengan la misma estructura, aunque solo la usa quien tiene el banco conectado.
+ */
+function aplicarFase28() {
+  const libro = libro_();   // v1
+  conBloqueo_(() => {       // v1
+    let h = libro.getSheetByName(BDJ_HOJA_);   // Bandeja.gs
+    if (h) {
+      if (BDJ_COLUMNAS_.some((c, i) => h.getRange(1, i + 1).getValue() !== c)) return Logger.log('❌ Ya hay una pestaña «Banco» con otra cabecera. No se ha cambiado nada.');
+      Logger.log('· Banco: ya estaba');
+    } else {
+      h = libro.insertSheet(BDJ_HOJA_);
+      h.getRange(1, 1, 1, BDJ_COLUMNAS_.length).setValues([BDJ_COLUMNAS_]).setFontWeight('bold');
+      h.setFrozenRows(1);
+      Logger.log('✅ Banco: pestaña nueva (' + BDJ_COLUMNAS_.join(' · ') + ')');
+    }
+    const guia = libro.getSheetByName('Guía');
+    if (guia.getRange(1, 1, guia.getLastRow(), 1).getValues().some((f) => f[0] === 'Banco')) return Logger.log('· Guía: la fila ya estaba');
+    guia.getRange(guia.getLastRow() + 1, 1, 1, 5).setValues([['Banco', 'Estado',
+      'Los movimientos que llegan del banco. «revisar»: falta decidir; «fijo»: es un cargo de Recurrentes; «apuntado»: ya estaba en Movimientos; «gasto»: guardado desde la app; «ignorado»: no es un gasto. No suma en ningún total.',
+      'Lo escribe la app: no editar ni borrar filas (volverían a entrar)', 'B001 · revisar']]);
+    Logger.log('✅ Guía: 1 fila nueva');
+  });
+}
+
+/** Fase 28 en la hoja de Pau, en la plantilla y en la de cada persona (Usuarios.gs). Primero, aplicarFase28() en la de Pau. */
+function aplicarFase28EnTodas() {
+  enTodasLasHojas_(aplicarFase28);
+}
