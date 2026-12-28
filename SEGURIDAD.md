@@ -3,7 +3,7 @@
 Se pasa en cada versión grande y siempre que cambie el servidor, los permisos o la clave de acceso. La pregunta de fondo: ¿qué
 puede hacer alguien que solo tenga el enlace? Que todo salga bien no demuestra que la app sea segura: la lista no lo cubre todo.
 
-Último repaso: 27 dic 2026.
+Último repaso: 28 dic 2026.
 
 | Prueba | Cómo se comprueba | Resultado |
 |---|---|---|
@@ -17,7 +17,8 @@ puede hacer alguien que solo tenga el enlace? Que todo salga bien no demuestra q
 | Engañar a la IA | Lo que propone el modelo se valida y no se guarda sin confirmar | Bien |
 | Código en un texto | Nada de `innerHTML`; la CSP bloquea lo incrustado | Bien |
 | Fórmulas en la hoja | Un nombre no puede empezar por `=`, `+`, `-` ni `@` | Bien en el código de este repositorio |
-| Conexión con el banco (fase 27) | Leer `Banco.gs`: solo pide movimientos; la clave está en las Propiedades y no sale en los errores; el código de vuelta va atado a un estado al azar | Bien en el código (27 dic 2026). Falta probarlo con el banco real |
+| Conexión con el banco (fase 27) | Leer `Banco.gs`: solo pide movimientos; la clave está en las Propiedades y no sale en los errores; el código de vuelta va atado a un estado al azar | Bien: conectado con el banco real, solo lectura (28 dic 2026) |
+| Movimientos del banco (fase 28) | Leer `Bandeja.gs` y `textoBanco_`: el texto se limpia antes de ir a una celda, a la IA solo le llegan comercios (nunca Bizum, transferencias, importes ni la cuenta) y nada nuevo se guarda sin confirmar | Bien en el código (28 dic 2026) |
 | Archivos subidos | Solo audio, con lista de formatos y tamaño máximo | Bien |
 
 No aplican: precios, pagos, cupones, roles al registrarse y SQL.

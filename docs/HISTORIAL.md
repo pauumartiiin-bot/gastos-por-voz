@@ -4,7 +4,33 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
-**Fase 27 — Prueba de conexión con el banco — en pruebas.** Objetivo: que los pagos con tarjeta entren solos y a mano queden solo los de
+**Fase 28 — «Por revisar»: los gastos del banco entran solos (v2.22) — en pruebas.** Decisiones (confirmadas por Pau):
+- **Ningún gasto nuevo se guarda sin que una persona lo diga.** Solo se resuelve solo lo ya conocido: un cargo fijo se marca como pagado y un
+  gasto apuntado a mano se enlaza. Se enseñan los 10 últimos, con «No es este» por si la app se equivoca (y ya no lo vuelve a resolver sola).
+- **Desde el día en que se activa** (`BANCO_DESDE`), sin importar lo anterior: cambiaría meses cerrados y sus arrastres.
+- **Solo gastos** y **solo confirmados** por el banco: uno pendiente puede cambiar de fecha o de importe.
+- **Pestaña «Banco»** (`aplicarFase28()`), sin fórmulas y sin sumar en ningún total: `ID · Fecha · Texto · Importe · Estado · Enlace · Registrado ·
+  Propuesta · Por`. Fecha, importe y fecha con hora van en las columnas 2, 4 y 7 porque el Deshacer de la v1 formatea así.
+- **Que ninguno entre dos veces.** La referencia del banco no es fiable, así que se cuentan los iguales (día, importe y texto) en el banco y en la
+  hoja y solo entra la diferencia: dos cafés idénticos son dos filas, y releerlos no añade ninguna. Cada lectura repasa 10 días hacia atrás
+  desde la última que fue bien. Por eso no se borran filas de «Banco» a mano: volverían a entrar.
+- **La propuesta**, por este orden: la hoja, lo que se hizo antes con ese comercio (sin los números de tienda) y, solo la primera vez, Haiku. No
+  hay una tabla de memoria aparte: sale de los propios gastos, así que corregir una categoría en «Mes» corrige la propuesta siguiente.
+- **Haiku recibe solo nombres de comercio y las categorías**: ni importes, ni fechas, ni la cuenta. Los Bizum y las transferencias no se envían,
+  porque llevan nombres de personas. Una consulta por lectura para todos, dentro del tope diario.
+- **Recibo de importe variable** («operaciones financiadas»): se elige el cargo fijo una vez, y después se propone por el texto; el importe real se
+  guarda solo en ese mes (excepción de la fase 24). Un cargo semanal o de varias veces al mes se marca como pagado sin cambiar su importe.
+- **Un solo Deshacer**, también para la marca de Pagos (`pago` en `ULTIMO`, `deshacerTodo_`): la v1 no sabe deshacer Pagos.
+- **Solo Pau** por ahora: con la hoja de otra persona, la acción `banco` responde `conectado: false` y la tarjeta no aparece.
+- Dos lecturas al día (8 y 20 h) con activadores. Si una falla, la app lo dice; también avisa 14 días antes de que caduque el permiso.
+
+Funciones del editor: `aplicarFase28()`, `aplicarFase28EnTodas()`, `probarBandeja()`, `activarBanco()`, `pausarBanco()` y `tareaBanco()` (leer ahora). Propiedades que
+escribe el código: `BANCO_DESDE` y `BANCO_ULTIMA`. Al añadir los activadores, Google pide un permiso nuevo: se acepta en el editor **antes** de publicar la versión.
+Probado en local, con la v1 real, un banco y un Haiku simulados y movimientos inventados: `probarBandeja()` todo ✅; releer, límite del banco, Haiku caído,
+categoría inventada, texto con forma de fórmula, otra persona y sin token; y la app en un iPhone simulado, en claro y oscuro. **Falta el banco de verdad.**
+Queda para la 28.3, si pasa a menudo: unir un pago con varios gastos, o varios pagos con un cargo.
+
+**Fase 27 — Prueba de conexión con el banco — hecha.** Objetivo: que los pagos con tarjeta entren solos y a mano queden solo los de
 efectivo. Antes de construirlo, se mide con datos reales, **sin guardar nada**: si conecta, cuánto tarda en salir un pago y cuántos movimientos
 reconoce la hoja sola. No cambian la hoja, la app ni `doPost`: todo se ejecuta desde el editor (no hace falta publicar una versión nueva).
 Decisiones (confirmadas por Pau, con las recomendaciones):
@@ -21,12 +47,15 @@ Decisiones (confirmadas por Pau, con las recomendaciones):
 - **Unas 4 consultas automáticas al día** por banco: el informe dice cuántas gasta y `probarEmparejado()` no gasta ninguna.
 - El informe lista comercios e importes en el registro de Apps Script, que solo ve Pau; la última línea es la que se puede compartir.
 
+**Resultado con el banco real (28 dic 2026):** conecta y lee. De 130 gastos de 60 días reconoció 99 (el 76 %), sin dudas y sin que Pau viera ningún emparejado
+incorrecto. Los cargos fijos sin movimiento eran cargos aún sin cobrar: la fecha de la regla es orientativa. De los nuevos, los de la tarjeta son de dos
+clases: una parte se repite cada mes con otro importe y la otra es puntual. Falta medir cuántas horas tarda en salir una compra.
+
 Funciones: `probarEmparejado()`, `conectarBanco()`, `terminarConexionBanco()`, `probarBanco()` y `quitarBanco()`. Propiedades: `BANCO_NOMBRE`,
 `BANCO_APP_ID`, `BANCO_CLAVE`, `BANCO_CODIGO`; las escribe el código: `BANCO_ESTADO` y `BANCO_SESION`.
 Probado en local: `probarEmparejado()` todo ✅ (13 casos de emparejado, código de vuelta, clave y movimiento); con una API simulada que comprueba la
 firma de cada petición, conectar, código ajeno, dos páginas de movimientos, límite del banco, banco caído, clave mala y quitar, con la hoja y el
-Deshacer idénticos después; y `banco.html` en claro y oscuro con su CSP, sin peticiones a otros sitios. **Falta el banco de verdad:** la API real no
-se ha podido probar desde aquí.
+Deshacer idénticos después; y `banco.html` en claro y oscuro con su CSP, sin peticiones a otros sitios.
 
 **Arreglo de Ahorros (27 dic 2026) — hecho.** Publicado por Pau el mismo día. Desde la fase 22 había dos `mesDeFecha_` distintas, en `Ahorros.gs` y en
 `Guardar.gs`. Apps Script comparte los nombres entre archivos y la última pisa a la otra: apuntar, editar o borrar un movimiento propio daba error

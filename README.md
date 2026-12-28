@@ -304,6 +304,20 @@ pareja, y eso decide el modelo:
 - Como en el resto de la app, **la hoja calcula y la app enseña**: los totales, el progreso y el «ahorro del mes» son
   fórmulas. En «Mes» aparece la línea «Apartado a ahorro» entre las cifras y el restante.
 
+## Los gastos del banco: «Por revisar»
+
+El objetivo desde el principio era no tener que apuntar los pagos con tarjeta. El servidor lee el banco dos veces al día (*open banking*,
+solo lectura) y reparte el trabajo según lo seguro que está:
+
+1. **Lo exacto lo hace el código, solo.** Si un movimiento coincide al céntimo con un cargo fijo, lo marca como pagado; si ya estaba
+   apuntado a mano, lo enlaza.
+2. **Lo conocido lo propone la memoria:** la categoría que elegí la última vez para ese comercio.
+3. **Lo nuevo lo propone Haiku**, que solo ve el nombre del comercio, y la app lo marca como «IA».
+4. **Lo decide una persona:** ningún gasto nuevo se guarda sin un toque, y todo se puede deshacer.
+
+Antes de construirlo medí el emparejado con mis movimientos reales, sin guardar nada: reconocía el 76 % y no vi ninguno mal. Con dinero
+importa más no equivocarse que encontrarlo todo: lo que falta se revisa, y lo mal emparejado no se ve.
+
 ## Gasto con formulario: otro proponente, el mismo validador
 
 A veces no se puede hablar. En «Crear» hay también un formulario para apuntar un gasto (concepto, importe,
@@ -355,6 +369,7 @@ acabaría en «Nora»; por eso la frase solo nombra la categoría elegida.
 | Editar cualquier gasto desde su línea en «Mes», con el mismo editor | Alargar «Mis registros» o ponerle un buscador | «Mes» ya es un índice de todos los gastos, cada uno en su mes: cualquiera queda a dos toques, sin una pantalla nueva que mantener |
 | Las veces de un mes como una excepción aparte (mes + regla), que la fórmula de la hoja aplica | Cambiar las veces de la regla y acordarse de devolverlas, o dar de baja y crear otra regla | La regla dice lo habitual y la excepción, lo que pasó ese mes: cada dato en un sitio y nada que acordarse de deshacer. El precio fue revisar todo lo que daba por hecho que las veces eran las mismas cada mes (Pagos, el cambio de precio, los IDs reutilizados) |
 | El importe de un mes, en la misma excepción que las veces; el cambio de precio, desde el día del cargo | Editar el importe de la regla un mes y devolverlo después; o tocar la v1 para que acepte «Desde» en el primer cargo | Lo habitual sigue en la regla y lo excepcional en su mes. La v1 ya aplicaba el precio nuevo desde el mismo día del cargo: solo rechazaba un «Desde» en el inicio de la regla (las que nacen de otro cambio de precio), y ese caso es una corrección, así que la v2 la hace sin tocar la v1 |
+| Los gastos del banco pasan por una bandeja; solo se resuelve solo lo que coincide exactamente | Guardarlo todo automáticamente, o que lo empareje el modelo | Un importe y una fecha se comparan con reglas, gratis y siempre igual; el modelo solo entra donde hay ambigüedad |
 | Gasto con formulario que reutiliza el guardado de los dictados | Una acción nueva en el servidor, o pasar el texto por Haiku | Una sola validación para todo; sin LLM, lo escrito no se reinterpreta |
 
 ## Latencia
