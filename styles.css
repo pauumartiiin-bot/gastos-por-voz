@@ -152,8 +152,9 @@ button:disabled { cursor: default; opacity: 0.5; }
 .con-marea .icono-btn, .con-agua .cabecera .icono-btn { color: #FFFFFF; }
 /* Lo primero que hay debajo monta sobre el agua */
 #mes-categorias, #ahorro-objetivo { position: relative; margin-top: -62px; }
-.grabar + .tarjeta:not(.oculto), .grabar + .oculto + .tarjeta { position: relative; margin-top: -66px; }
-#mes-categorias > :first-child, #ahorro-objetivo, .grabar + .tarjeta, .grabar + .oculto + .tarjeta {
+/* (en «Crear», la vista previa, la bandeja del banco o «+ Nuevo gasto»: la primera que se vea) */
+.grabar + .tarjeta:not(.oculto), .grabar + .oculto + .tarjeta, .grabar + .oculto + .oculto + .tarjeta { position: relative; margin-top: -66px; }
+#mes-categorias > :first-child, #ahorro-objetivo, .grabar + .tarjeta, .grabar + .oculto + .tarjeta, .grabar + .oculto + .oculto + .tarjeta {
   background: var(--cristal);
   -webkit-backdrop-filter: blur(16px) saturate(1.5);
   backdrop-filter: blur(16px) saturate(1.5);
@@ -702,3 +703,19 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
   .mes-cifras dd, .ahorro-desglose dd { font-size: 14px; letter-spacing: -0.02em; }
   .mes-restante dd, .ahorro-total { font-size: 46px; }
 }
+
+/* ---------- Por revisar (fase 28) ---------- */
+
+#bandeja > summary { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
+.bandeja { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+.bandeja-lista { display: flex; flex-direction: column; }
+.bandeja-lista:empty, .bandeja .estado:empty { display: none; }
+.movimiento { display: flex; flex-direction: column; gap: 10px; padding: 16px 0; border-top: 1px solid var(--borde); }
+.movimiento:last-child { padding-bottom: 4px; }
+.movimiento .registro-meta { align-items: center; }
+.movimiento .editor { padding: 6px 0 0; border-top: none; }
+.movimiento .estado { text-align: left; }
+.movimiento-banco { font-size: 13px; color: var(--secundario); overflow-wrap: anywhere; }
+.chip-ia { border-style: dashed; color: var(--acento-tinta); }   /* lo ha propuesto la IA, no la persona */
+.bandeja-solos summary { padding: 12px 0; font-size: 14px; color: var(--secundario); }
+.bandeja-solos .btn-borde { flex: none; align-self: flex-start; height: 44px; padding: 0 16px; }
