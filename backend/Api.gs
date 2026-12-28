@@ -14,7 +14,7 @@ const ACCIONES_ = {
   dictar: (p, t) => dictar_(p, t),
   interpretar: (p, t) => interpretar(t, p.frase, p.correccion || null),
   guardar: (p, t) => guardar(t, p.interpretacion, p.frase),
-  deshacer: (p, t) => deshacer(t),
+  deshacer: (p, t) => deshacerTodo_(t),   // v1 deshacer + la marca de Pagos de un cargo del banco (fase 28, Bandeja.gs)
   registros: (p, t) => conVeces_(listarRegistros(t)),   // fase 17: + las veces al mes de cada recurrente (Veces.gs)
   editar: (p, t) => editarRegistro(t, p.hoja, p.id, p.cambios || {}),
   baja: (p, t) => darDeBaja(t, p.id, p.fecha_fin),
@@ -35,7 +35,10 @@ const ACCIONES_ = {
   veces: (p) => veces_(p),   // Fase 17: Veces.gs
   guardar_registro: (p, t) => guardarRegistro_(p, t),   // Fase 18.2: Guardar.gs
   editar_ingreso: (p) => editarIngreso_(p),             // Fase 18.3: Ingresos.gs
-  editar_ahorro: (p) => editarAhorro_(p)                // Fase 18.3: Ahorros.gs
+  editar_ahorro: (p) => editarAhorro_(p),               // Fase 18.3: Ahorros.gs
+  banco: () => bandeja_(),                              // Fase 28: Bandeja.gs
+  banco_cargos: (p) => cargosParaBanco_(p),
+  banco_resolver: (p, t) => resolverBanco_(p, t)
 };
 
 // Las acciones que pagan a Groq o a Anthropic, y su tope diario por persona: limita el gasto si alguien consigue un token.
@@ -85,6 +88,7 @@ function atender_(p, inicio) {
     if (resultado.ok !== false && (p.accion === 'eliminar' || p.accion === 'deshacer')) {
       limpiarPagosTrasBorrar_();
       limpiarExcepcionesTrasBorrar_();   // Fase 23: las excepciones de reglas que ya no existen (Excepciones.gs)
+      limpiarEnlacesBanco_();   // Fase 28: los movimientos del banco enlazados a un gasto que ya no existe (Bandeja.gs)
     }
     // Fase 17: un cambio de precio (v1) crea la regla nueva copiando 13 columnas, sin las veces al mes (Veces.gs).
     if (resultado.ok !== false && p.accion === 'editar' && p.hoja === 'Recurrentes' && p.cambios && p.cambios.modo === 'cambioPrecio') {

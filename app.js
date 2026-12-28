@@ -44,6 +44,7 @@ function irA(vista) {
   mostrar('vista-registros', vista === 'registros');
   // Siempre datos frescos: la hoja puede haber cambiado. «Mes» vuelve al mes que estabas mirando
   // (memoria solo mientras la app sigue abierta; al abrirla, el mes por defecto).
+  if (vista === 'dictar') cargarBandeja();
   if (vista === 'mes') cargarMes(mesDestino);
   if (vista === 'ahorro') cargarAhorro();
   if (vista === 'registros') cargarRegistros();
@@ -2120,6 +2121,202 @@ async function ejecutarRegistro(btn, mensajeEspera, fn, destino = destinoRegistr
   }
 }
 
+/* ---------- Por revisar: los gastos que llegan del banco (fase 28) ---------- */
+
+let bandeja = null;           // respuesta de "banco"
+let movimientoAbierto = null; // id del movimiento con el editor desplegado (solo uno a la vez)
+let peticionBandeja = 0;      // si llegan respuestas desordenadas, solo vale la última
+let tokenSinBanco = null;     // la persona de este token no tiene banco: no se vuelve a preguntar mientras la app siga abierta
+const DIAS_AVISO_PERMISO = 14;
+
+async function cargarBandeja() {
+  const token = leer(CLAVE_TOKEN);
+  if (!token || token === tokenSinBanco) return mostrar('bandeja', false);
+  const mia = ++peticionBandeja;
+  let r;
+  try {
+    r = await api('banco');
+  } catch (err) {
+    return;   // se queda lo que hubiera: dictar no depende del banco
+  }
+  if (mia !== peticionBandeja || leer(CLAVE_TOKEN) !== token) return;
+  if (!r.conectado) tokenSinBanco = token;
+  bandeja = r;
+  // Si se está escribiendo en un movimiento que sigue pendiente, no se repinta: se perdería lo escrito.
+  if (movimientoAbierto && document.getElementById('editor-banco') && r.pendientes && r.pendientes.some((m) => m.id === movimientoAbierto)) return;
+  pintarBandeja();
+}
+
+function pintarBandeja() {
+  mostrar('bandeja', bandeja.conectado);
+  if (!bandeja.conectado) return;
+  const { pendientes, resueltos } = bandeja;
+  $('bandeja-titulo').textContent = pendientes.length ? 'Por revisar' : 'Banco al día';
+  $('bandeja-cuantos').textContent = pendientes.length;
+  $('bandeja-cuantos').setAttribute('aria-label', pendientes.length + ' por revisar');
+  mostrar('bandeja-cuantos', pendientes.length > 0);
+
+  const caduca = bandeja.hasta && bandeja.hasta <= sumarDias(bandeja.hoy, DIAS_AVISO_PERMISO);
+  const aviso = bandeja.error ? 'La última lectura del banco falló: ' + bandeja.error
+    : caduca ? 'El permiso del banco termina el ' + fecha(bandeja.hasta) + '. Para renovarlo: conectarBanco() en Apps Script.' : '';
+  $('bandeja-aviso').textContent = aviso;
+  mostrar('bandeja-aviso', !!aviso);
+
+  $('bandeja-lista').replaceChildren(...pendientes.map(tarjetaMovimiento));
+  $('bandeja-pie').textContent = bandeja.ultima
+    ? 'Última lectura: ' + fecha(bandeja.ultima.slice(0, 10)) + ' a las ' + bandeja.ultima.slice(11) : 'Todavía no se ha leído el banco.';
+  $('bandeja-solos').replaceChildren(...resueltos.map(filaResuelta));
+  mostrar('bandeja-resueltos', resueltos.length > 0);
+}
+
+// Un movimiento: lo que dice el banco, lo que propone la app y, a un toque, aceptarlo.
+function tarjetaMovimiento(m) {
+  const p = m.propuesta || {};
+  const caja = crear('article', 'movimiento');
+  const fila = crear('div', 'registro-fila');
+  const titulo = p.que === 'fijo' || p.que === 'apuntado' ? p.concepto : m.concepto;
+  fila.append(crear('span', 'registro-concepto', titulo), crear('span', 'registro-importe', euros(m.importe)));
+  const meta = crear('div', 'registro-meta');
+  meta.append(crear('span', 'chip', fechaCorta(m.fecha)));
+  if (p.que === 'fijo') {
+    meta.append(crear('span', 'chip chip-prim', 'Cargo fijo'));
+    if (p.importe !== m.importe) meta.append(crear('span', 'chip', 'previsto ' + euros(p.importe)));
+  } else if (p.que === 'apuntado') meta.append(crear('span', 'chip chip-prim', 'Ya apuntado'));
+  else if (p.que === 'ignorar') meta.append(crear('span', 'chip', 'Lo ignoraste antes'));
+  else if (m.categoria) meta.append(crear('span', 'chip ' + (m.por_ia ? 'chip-ia' : 'chip-prim'), m.categoria + (m.por_ia ? ' · IA' : '')));
+  caja.append(fila, meta);
+  if (titulo !== m.texto) caja.append(crear('span', 'movimiento-banco', 'En el banco: ' + m.texto));
+
+  const mensaje = crear('p', 'estado');
+  mensaje.setAttribute('role', 'status');
+  const [texto, params] = p.que === 'fijo' ? ['Es este cargo', { que: 'fijo', clave: p.clave }]
+    : p.que === 'apuntado' ? ['Ya lo tenía', { que: 'apuntado', enlace: p.enlace }]
+      : p.que === 'ignorar' ? ['Ignorar', { que: 'ignorar' }]
+        : ['Guardar', { que: 'gasto', concepto: m.concepto, categoria: m.categoria }];
+  const abierta = movimientoAbierto === m.id;
+  const botones = crear('div', 'fila');
+  if (!abierta && (p.que || m.categoria)) {   // sin propuesta no hay nada que aceptar: se elige
+    const aceptar = crear('button', 'btn-suave', texto);
+    aceptar.type = 'button';
+    aceptar.addEventListener('click', () => resolverMovimiento(m, params, aceptar, mensaje));
+    botones.append(aceptar);
+  }
+  const otra = crear('button', 'btn-borde', abierta ? 'Cerrar' : p.que || m.categoria ? 'Cambiar' : 'Elegir qué es');
+  otra.type = 'button';
+  otra.setAttribute('aria-expanded', String(abierta));
+  otra.addEventListener('click', () => {
+    movimientoAbierto = abierta ? null : m.id;
+    pintarBandeja();
+  });
+  botones.append(otra);
+  caja.append(botones);
+  if (abierta) caja.append(editorMovimiento(m, mensaje));
+  caja.append(mensaje);
+  return caja;
+}
+
+function editorMovimiento(m, mensaje) {
+  const editor = crear('div', 'editor');
+  editor.id = 'editor-banco';
+  const concepto = entrada('text', m.concepto);
+  concepto.maxLength = 60;
+  const categoria = document.createElement('select');
+  categoria.append(new Option('Elige una categoría', ''), ...bandeja.categorias.map((c) => new Option(c, c)));
+  categoria.value = m.categoria || '';
+  const guardar = crear('button', 'btn-primario', 'Guardar gasto');
+  guardar.type = 'button';
+  guardar.addEventListener('click', () => {
+    if (!concepto.value.trim() || !categoria.value) return avisarEn(mensaje, concepto.value.trim() ? 'Elige una categoría.' : 'Escribe el concepto.', true);
+    resolverMovimiento(m, { que: 'gasto', concepto: concepto.value, categoria: categoria.value }, guardar, mensaje);
+  });
+
+  const fila = crear('div', 'fila');
+  const tenia = crear('button', 'btn-borde', 'Ya lo tenía');
+  const ignorar = crear('button', 'btn-borde', 'Ignorar');
+  const p = m.propuesta || {};
+  tenia.addEventListener('click', () => resolverMovimiento(m, { que: 'apuntado', enlace: p.enlace }, tenia, mensaje));
+  ignorar.addEventListener('click', () => resolverMovimiento(m, { que: 'ignorar' }, ignorar, mensaje));
+  tenia.type = ignorar.type = 'button';
+  fila.append(tenia, ignorar);
+
+  const fijo = crear('button', 'btn-suave', 'Es un cargo fijo');
+  fijo.type = 'button';
+  fijo.addEventListener('click', () => elegirCargo(m, fijo, mensaje));
+  editor.append(campo('Concepto', concepto), campo('Categoría', categoria), guardar, crear('hr', 'separador'), fijo, fila);
+  return editor;
+}
+
+// Los cargos fijos de ese mes que aún no tienen movimiento; primero, los de importe más parecido.
+async function elegirCargo(m, boton, mensaje) {
+  boton.disabled = true;
+  avisarEn(mensaje, 'Buscando los cargos del mes…');
+  try {
+    const { cargos } = await api('banco_cargos', { id: m.id });
+    avisarEn(mensaje, '');
+    if (!cargos.length) return avisarEn(mensaje, 'Todos los cargos fijos de este mes ya tienen su movimiento.', true);
+    const lista = document.createElement('select');
+    lista.append(...cargos.map((c, i) => new Option(c.concepto + ' · ' + euros(c.importe) + ' · ' + c.mes, i)));
+    const nota = crear('small', 'aviso');
+    const explicar = () => {
+      const c = cargos[lista.value];
+      nota.textContent = c.importe === m.importe ? 'Se marcará como pagado.'
+        : c.ajusta ? 'Se marcará como pagado y, solo en ' + c.mes + ', costará ' + euros(m.importe) + '.'
+          : 'Se marcará como pagado. Su importe seguirá siendo ' + euros(c.importe) + ': cámbialo en «Mes» si hace falta.';
+    };
+    lista.addEventListener('change', explicar);
+    explicar();
+    const si = crear('button', 'btn-suave', 'Es este cargo');
+    si.type = 'button';
+    si.addEventListener('click', () => resolverMovimiento(m, { que: 'fijo', clave: cargos[lista.value].clave }, si, mensaje));
+    boton.replaceWith(campo('Qué cargo fijo es', lista), nota, si);
+    lista.focus();
+  } catch (err) {
+    avisarEn(mensaje, err.message, true);
+  } finally {
+    boton.disabled = false;
+  }
+}
+
+// Uno que la app resolvió sola, por si se equivocó.
+function filaResuelta(m) {
+  const caja = crear('article', 'movimiento');
+  const fila = crear('div', 'registro-fila');
+  fila.append(crear('span', 'registro-concepto', m.con || m.texto), crear('span', 'registro-importe', euros(m.importe)));
+  const mensaje = crear('p', 'estado');
+  mensaje.setAttribute('role', 'status');
+  const no = crear('button', 'btn-borde', 'No es este');
+  no.type = 'button';
+  no.addEventListener('click', () => resolverMovimiento(m, { que: 'reabrir' }, no, mensaje));
+  caja.append(fila, crear('span', 'movimiento-banco', fechaCorta(m.fecha) + ' · ' + m.texto + ' · ' + (m.estado === 'fijo' ? 'cargo fijo pagado' : 'ya estaba apuntado')),
+    no, mensaje);
+  return caja;
+}
+
+function avisarEn(el, texto, esError = false) {
+  el.textContent = texto;
+  el.classList.toggle('error', esError);
+}
+
+async function resolverMovimiento(m, params, boton, mensaje) {
+  boton.disabled = true;
+  avisarEn(mensaje, 'Guardando…');
+  try {
+    const r = await api('banco_resolver', { id: m.id, ...params });
+    // Desaparece ya; la lista entera (otro cargo puede haber quedado cubierto) llega con cargarBandeja.
+    bandeja.pendientes = bandeja.pendientes.filter((x) => x.id !== m.id);
+    bandeja.resueltos = bandeja.resueltos.filter((x) => x.id !== m.id);
+    if (movimientoAbierto === m.id) movimientoAbierto = null;
+    pintarBandeja();
+    cacheMes.clear();
+    registros = null;
+    notificar('✓ ' + r.desc + (r.aviso ? ' · ' + r.aviso : ''), true);
+    cargarBandeja();
+  } catch (err) {
+    avisarEn(mensaje, err.message, true);
+    boton.disabled = false;
+  }
+}
+
 /* ---------- Eventos ---------- */
 
 boton.addEventListener('click', () => {
@@ -2165,6 +2362,8 @@ $('deshacer').addEventListener('click', async (e) => {
   try {
     const r = await api('deshacer');
     notificar('↩︎ Deshecho: ' + r.desc, false);
+    cacheMes.clear();   // lo deshecho puede ser de cualquier mes (un cargo del banco, fase 28)
+    if (!$('vista-dictar').classList.contains('oculto')) await cargarBandeja();
     if (!$('vista-registros').classList.contains('oculto')) await cargarRegistros();
     if (!$('vista-mes').classList.contains('oculto')) {
       cerrarEditorMes(false);   // fase 22: sus datos ya no valen

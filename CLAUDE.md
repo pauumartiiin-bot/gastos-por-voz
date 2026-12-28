@@ -42,7 +42,7 @@ iPhone (esta app, GitHub Pages, instalada en pantalla de inicio)
   `redirect: 'follow'` (Apps Script responde con una redirección).
 - Interfaz en español. Comentarios del código en español, breves.
 
-## Contrato de la API (fases 6.1–24)
+## Contrato de la API (fases 6.1–28)
 Petición: un único `doPost` (en `backend/Api.gs`) que enruta por `accion`. Cuerpo JSON enviado como texto plano:
 ```json
 { "t": "<token>", "accion": "dictar", ...parámetros }
@@ -52,7 +52,7 @@ Petición: un único `doPost` (en `backend/Api.gs`) que enruta por `accion`. Cue
 | `dictar` | `audio`, `mime`, `modelo?`, `vocabulario?`, `corrige?: {frase, anterior}` | `transcribir_` + `interpretar` | la propuesta de `interpretar` (`bloqueado`, `destino`, `datos`, `errores`, `avisos`, `preguntas`, `supuestos`, `interpretacion`, `frase`) + `texto`, `modelo`, `vocabulario`, `ms_vocabulario`, `ms_groq`, `prob_sin_voz`, `ms_interpretar`, `ms_servidor` |
 | `interpretar` | `frase`, `correccion?: {anterior, texto}` | `interpretar` | la propuesta (con `ms`) |
 | `guardar` | `interpretacion`, `frase` | `guardar` | `hoja`, `id`, `datos` |
-| `deshacer` | — | `deshacer` | `desc` |
+| `deshacer` | — | `deshacer` (vía `deshacerTodo_`, fase 28: también la marca de Pagos de un cargo del banco) | `desc` |
 | `transcribir` | `audio`, `mime`, `modelo?`, `vocabulario?` | `transcribir_` | `texto`, `modelo`, `vocabulario`, `ms_vocabulario`, `ms_groq`, `prob_sin_voz` |
 | `registros` | — | `listarRegistros` + `conVeces_` (fase 17) | `recurrentes` (con `veces`: número en los mensuales que no son presupuesto, si no `null`), `movimientos`, `categorias`, `hoy` |
 | `editar` | `hoja`, `id`, `cambios` | `editarRegistro` | `desc` |
@@ -75,6 +75,9 @@ Petición: un único `doPost` (en `backend/Api.gs`) que enruta por `accion`. Cue
 | `guardar_registro` | `hoja` (`Recurrentes` \| `Movimientos`), `id`, `concepto?`, `cambios?: { importe?, categoria?, modo?, desde?, fecha? }` (los de `editar`; `fecha`, fase 22, solo en Movimientos), `veces?` (solo mensuales que no son presupuesto), `excepcion_mes?: { etiqueta, veces?, importe? }` o `{ etiqueta, habitual: true }` (fases 23 y 24: solo ese mes; veces 0–10, importe > 0, `importe: null` = el habitual; no junto a un cambio de precio; `veces_mes`, el nombre de la fase 23, se acepta igual). Fase 24: un cambio de precio con `desde` ≤ el inicio de la regla se guarda como corrección | `guardarRegistro_` (nuevo, `backend/Guardar.gs`): `editarRegistro` (v1), `cambiarFecha_`, `renombrar_`, `veces_` y `aplicarExcepcionMes_` (`backend/Excepciones.gs`), con un solo `apuntarDeshacer_` al final | `id`, `id_nuevo` (la regla nueva tras un cambio de precio, o `null`), `desc`, `mes_anterior` y `mes_nuevo` (por periodo; `null` en Recurrentes), `aviso` (detalle en «Fase 18», «Fase 22», «Fase 23» y «Fase 24») |
 | `editar_ingreso` | `id`, `concepto?`, `importe?`, `fecha?`, `mes?` (no en nómina; el tipo y los arrastres no se editan) | `editarIngreso_` (nuevo, `backend/Ingresos.gs`) con `conBloqueo_`, `buscarFilaPorId_`, `fechaSerial_`, `aJSON_` y `apuntarDeshacer_` | `id`, `desc`, `aviso` (arrastre que puede haber cambiado, o `null`) |
 | `editar_ahorro` | `id`, `de?` (fase 21), `concepto?`, `importe?`, `fecha?`, `quien?` (en el saldo inicial, solo concepto e importe; el tipo no se edita) | `editarAhorro_` (nuevo, `backend/Ahorros.gs`) con `conBloqueo_`, `buscarFilaPorId_`, `fechaSerial_`, `aJSON_` y `apuntarDeshacer_` | `id`, `desc`, `meses` (los que cambian), `ahorros` |
+| `banco` | — | `bandeja_` (nuevo, `backend/Bandeja.gs`, fase 28) con `libro_` | `conectado` (`false` y nada más si esta persona no tiene banco), `hasta`, `ultima`, `error`, `categorias`, `hoy`, `pendientes` (`id`, `fecha`, `texto`, `importe`, `concepto`, `categoria`, `por_ia`, `propuesta`: `{ que: fijo \| apuntado \| ignorar, clave, enlace, concepto, importe }` o `null`), `resueltos` (los 10 últimos que resolvió la app; `con`) |
+| `banco_cargos` | `id` | `cargosParaBanco_` | `cargos` (`clave`, `concepto`, `mes`, `importe`, `pagado`, `ajusta`): los de su mes sin movimiento |
+| `banco_resolver` | `id`, `que`: `gasto` (`concepto`, `categoria`) \| `fijo` (`clave`) \| `apuntado` (`enlace?`) \| `ignorar` \| `reabrir` (solo lo que resolvió la app) | `resolverBanco_`: `guardar` (v1), `pagar_`, `guardarRegistro_`, con un solo Deshacer | `desc`, `aviso` |
 
 - En `dictar` con `corrige`, lo dictado es el cambio pedido y `frase` es la frase original (así lo espera `interpretar`).
 - `ms_interpretar` incluye leer el contexto de la hoja + Haiku + validación.
@@ -131,7 +134,7 @@ backend/Renombrar.gs    acción renombrar (fase 8.1): cambia el concepto de un g
 backend/Pagos.gs        acción pagar (fases 8.2 y 11.1): marca cargos fijos y gastos puntuales en la pestaña Pagos; se copia a mano
 backend/Ingresos.gs     acciones ingresos, ingreso y borrar_ingreso (fase 9.1), arrastre (fase 15) y editar_ingreso (fase 18); se copia a mano
 backend/Latencia.gs     medirLatencia() (fase B.1): cronometra libro_, leerContexto_ e interpretar; se copia a mano
-backend/Migraciones.gs  cambios en la hoja de cada fase (aplicarFase13 a aplicarFase17, aplicarFase19, aplicarFase23 y aplicarFase24), se ejecutan una vez desde el editor; se copia a mano
+backend/Migraciones.gs  cambios en la hoja de cada fase (aplicarFase13 a aplicarFase17, aplicarFase19, aplicarFase23, aplicarFase24 y aplicarFase28), se ejecutan una vez desde el editor; se copia a mano
 backend/Veces.gs        acción veces y veces en registros (fase 17): recurrentes de varias veces al mes; se copia a mano
 backend/Ahorros.gs      acciones ahorros, ahorro, borrar_ahorro y objetivo (fase 16), editar_ahorro (fase 18) y lo programado (fase 19); se copia a mano
 backend/Guardar.gs      acción guardar_registro (fase 18.2): un solo «Guardar cambios» con Deshacer compuesto, y la fecha de un puntual y eliminar con aviso (fase 22); se copia a mano
@@ -139,7 +142,8 @@ backend/Previstos.gs    acción previsto (fase 14): comisiones previstas de un m
 backend/Usuarios.gs     fase 20: la persona de cada petición, plantilla, altas y bajas, migraciones en todas las hojas; se copia a mano
 backend/Conjunta.gs     fase 21: ahorro conjunto entre dos personas (la cuenta, sus reglas, altas y bajas); se copia a mano
 backend/Excepciones.gs  fases 23 y 24: las veces y el importe de un recurrente solo en un mes (pestaña Excepciones, Pagos, cambio de precio, huérfanas); se copia a mano
-backend/Banco.gs        fase 27: prueba de conexión con el banco, solo lectura y solo desde el editor; se copia a mano
+backend/Banco.gs        fase 27: conexión con el banco (solo lectura) y emparejado con la hoja; se copia a mano
+backend/Bandeja.gs      fase 28: «Por revisar», los gastos que llegan del banco (pestaña Banco, dos lecturas al día); se copia a mano
 banco.html, banco.js    fase 27: a donde vuelve el banco tras dar permiso; solo enseña el código para copiarlo
 docs/                   capturas del README (generadas con datos inventados) e HISTORIAL.md (fases, decisiones y pruebas)
 CLAUDE.md               este archivo
@@ -170,8 +174,8 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
   deshace la última acción). Se oculta a los 8 s (`MS_NOTIFICACION`) o al deslizarla hacia abajo (fase 18.1).
 
 ## Estado actual
-Versión 2.21 (fase 26), publicada el 25 dic 2026. Falta probar el micrófono en el iPhone con la política de contenido.
-Fase 27 (prueba de conexión con el banco) en pruebas: no cambia la app ni la hoja; con su resultado se decide la fase 28.
+Versión 2.22 (fase 28, «Por revisar»), en pruebas. Falta probar el micrófono en el iPhone con la política de contenido.
+Falta también la fase 28 con el banco real, y medir cuánto tarda en salir una compra (fase 27).
 Las decisiones y las pruebas de cada fase están en `docs/HISTORIAL.md`: cuando aquí pone «Fase N», es allí. Antes de cambiar
 una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la versión y lo pendiente.
 

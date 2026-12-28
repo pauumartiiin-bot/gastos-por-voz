@@ -87,7 +87,8 @@ function quitarBanco() {
   } catch (err) {
     return Logger.log('❌ No se ha podido retirar el permiso: ' + err.message + ' Puedes retirarlo también desde la web de tu banco.');
   }
-  ['BANCO_SESION', 'BANCO_ESTADO', 'BANCO_CODIGO'].forEach((p) => props.deleteProperty(p));
+  quitarActivadoresBanco_();   // Bandeja.gs (fase 28)
+  ['BANCO_SESION', 'BANCO_ESTADO', 'BANCO_CODIGO', 'BANCO_DESDE', 'BANCO_ULTIMA'].forEach((p) => props.deleteProperty(p));
   Logger.log('✅ Permiso retirado y conexión borrada. BANCO_APP_ID y BANCO_CLAVE siguen: bórralas si no vas a volver a conectar.');
 }
 
@@ -173,17 +174,28 @@ function leerMovimientosBanco_(sesion, desde) {
   return { movs: movs, consultas: consultas, incompleto: incompleto };
 }
 
-/** Un movimiento de la API → { fecha, centimos (negativo si sale dinero), texto, pendiente, referencia } o null si no tiene fecha o importe. */
+/**
+ * El texto del banco, limpio: viene de fuera y acaba en una celda, donde algo que empiece por =, +, - o @ sería una fórmula.
+ */
+function textoBanco_(texto) {
+  return String(texto || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[\s=+\-@]+/, '').trim().slice(0, 80);
+}
+
+/**
+ * Un movimiento de la API → { fecha, centimos (negativo si sale dinero), texto, pendiente, referencia, privado } o null si no tiene
+ * fecha o importe. privado: un Bizum o una transferencia, que lleva el nombre de una persona (fase 28: no se envía a la IA).
+ */
 function movimientoBanco_(t) {
   const fecha = String(t.booking_date || t.value_date || t.transaction_date || '').slice(0, 10);
   const importe = Number(t.transaction_amount && t.transaction_amount.amount);
   if (!fechaValida(fecha) || !isFinite(importe) || importe === 0) return null;   // v1
   const sale = t.credit_debit_indicator === 'DBIT' || (t.credit_debit_indicator !== 'CRDT' && importe < 0);
   const otra = (sale ? t.creditor : t.debtor) || {};
-  const notas = [].concat(t.remittance_information || []).join(' ').replace(/\s+/g, ' ').trim();
+  const notas = [].concat(t.remittance_information || []).join(' ');
   return { fecha: fecha, centimos: (sale ? -1 : 1) * Math.round(Math.abs(importe) * 100),
-           texto: (String(otra.name || '').trim() || notas || '(sin texto)').slice(0, 80),
-           pendiente: t.status === 'PDNG', referencia: !!t.entry_reference };
+           texto: textoBanco_(otra.name) || textoBanco_(notas) || '(sin texto)',
+           pendiente: t.status === 'PDNG', referencia: !!t.entry_reference,
+           privado: /bizum|transfer|traspaso/.test(normalizar(notas + ' ' + (otra.name || ''))) };   // v1
 }
 
 /* ---------- Emparejar (sin red: solo compara listas) ---------- */
@@ -264,10 +276,12 @@ function probarBanco() {
   }
 }
 
-/** Cargos fijos (con sus veces e importes de cada mes) y gastos apuntados de los meses que tocan ese intervalo, con mes_ (Mes.gs). */
+/**
+ * Los cargos fijos de los meses que tocan ese intervalo (con mes_, Mes.gs: traen las veces, los importes y los pagos de cada mes) y
+ * los gastos apuntados cerca de él. ajusta: si se puede cambiar su importe solo ese mes (fase 24: mensual y de una vez).
+ */
 function loQueSabeLaHoja_(libro, zona, desde, hasta) {
   const cargos = [];
-  const apuntados = [];
   const meses = mesesDeLaHoja_(libro, zona);   // Mes.gs
   meses.forEach((mes, i) => {
     const fin = meses[i + 1] ? sumarDias_(meses[i + 1].inicio, -1) : sumarDias_(mes.inicio, 30);
@@ -276,13 +290,18 @@ function loQueSabeLaHoja_(libro, zona, desde, hasta) {
     const r = mes_({ etiqueta: mes.etiqueta });
     [].concat(...r.categorias.map((c) => c.reglas)).filter((g) => g.tipo !== 'presupuesto' && !g.sin_cargo).forEach((g) => {
       const base = g.base || g.id;
-      cargos.push({ base: base, clave: mes.etiqueta + '|' + base, concepto: g.concepto, centimos: Math.round(g.importe * 100),
-                    fecha: g.fecha_cargo, desde: mes.inicio, hasta: fin });
-    });
-    [].concat(...r.categorias.map((c) => c.movimientos)).forEach((m) => {
-      if (!apuntados.some((a) => a.id === m.id)) apuntados.push({ id: m.id, concepto: m.concepto, centimos: Math.round(m.importe * 100), fecha: m.fecha });
+      cargos.push({ base: base, id: g.id, etiqueta: mes.etiqueta, clave: mes.etiqueta + '|' + base, concepto: g.concepto,
+                    centimos: Math.round(g.importe * 100), fecha: g.fecha_cargo, desde: mes.inicio, hasta: fin,
+                    pagado: g.pagado, ajusta: g.frecuencia === 'mensual' && g.veces === 1 });
     });
   });
+  // Los gastos, por su fecha y no por su mes: el periodo de un mes empieza con la nómina, que puede llegar mucho antes del día 1.
+  const h = libro.getSheetByName('Movimientos');
+  const apuntados = h.getLastRow() < 2 ? [] : h.getRange(2, 1, h.getLastRow() - 1, COLM.IMPORTE).getValues()   // v1
+    .filter((f) => f[0] && f[COLM.FECHA - 1] instanceof Date)
+    .map((f) => ({ id: String(f[0]), concepto: String(f[COLM.CONCEPTO - 1]), centimos: Math.round(Number(f[COLM.IMPORTE - 1]) * 100),
+                   fecha: textoFecha_(f[COLM.FECHA - 1], zona) }))
+    .filter((a) => a.fecha >= sumarDias_(desde, -BAN_MARGEN_CASI_) && a.fecha <= sumarDias_(hasta, BAN_MARGEN_CASI_));
   return { cargos: cargos, apuntados: apuntados };
 }
 
@@ -353,6 +372,7 @@ function probarEmparejado() {
       falla(() => clavePem_(cuerpo), 'BEGIN y END'), 'Una clave de otro tipo o cortada se rechaza');
   const m = movimientoBanco_({ booking_date: '2030-02-01', transaction_amount: { amount: '12.30', currency: 'EUR' }, credit_debit_indicator: 'DBIT',
                                creditor: { name: 'Tienda' }, status: 'BOOK', entry_reference: 'r1' });
+  log(textoBanco_('=IMPORTXML("x")') === 'IMPORTXML("x")' && textoBanco_(' +-@ Tienda\n 1 ') === 'Tienda 1', 'Un texto del banco no puede ser una fórmula');
   log(m.centimos === -1230 && m.texto === 'Tienda' && !m.pendiente && m.referencia && movimientoBanco_({ booking_date: 'mal' }) === null,
       'Un movimiento del banco se traduce, y uno sin fecha se salta');
 }
