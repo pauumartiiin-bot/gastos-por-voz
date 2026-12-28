@@ -153,8 +153,13 @@ function clavePem_(texto) {
 
 /* ---------- Movimientos ---------- */
 
-/** Los movimientos desde una fecha, de todas las cuentas: { movs, consultas, incompleto }. */
+/**
+ * Los movimientos desde una fecha, de todas las cuentas: { movs, consultas, incompleto }. Enable Banking cuenta los días en UTC y
+ * rechaza una fecha futura (HTTP 422): pasada la medianoche en España, allí aún es ayer durante una o dos horas.
+ */
 function leerMovimientosBanco_(sesion, desde) {
+  const hoyUtc = Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd');
+  if (desde > hoyUtc) desde = hoyUtc;
   const movs = [];
   let consultas = 0;
   let incompleto = false;

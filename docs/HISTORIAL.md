@@ -28,6 +28,8 @@ Funciones del editor: `aplicarFase28()`, `aplicarFase28EnTodas()`, `probarBandej
 escribe el código: `BANCO_DESDE` y `BANCO_ULTIMA`. Al añadir los activadores, Google pide un permiso nuevo: se acepta en el editor **antes** de publicar la versión.
 Probado en local, con la v1 real, un banco y un Haiku simulados y movimientos inventados: `probarBandeja()` todo ✅; releer, límite del banco, Haiku caído,
 categoría inventada, texto con forma de fórmula, otra persona y sin token; y la app en un iPhone simulado, en claro y oscuro. **Falta el banco de verdad.**
+Arreglo (29 dic 2026): al activarlo pasada la medianoche, el banco respondía «date_from can not be in the future» (HTTP 422), porque cuenta los días en
+UTC. `leerMovimientosBanco_` nunca pide una fecha posterior al día de hoy en UTC; lo que llegue de antes de `BANCO_DESDE` se descarta igual que siempre.
 Queda para la 28.3, si pasa a menudo: unir un pago con varios gastos, o varios pagos con un cargo.
 
 **Fase 27 — Prueba de conexión con el banco — hecha.** Objetivo: que los pagos con tarjeta entren solos y a mano queden solo los de
