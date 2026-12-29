@@ -38,6 +38,8 @@ function mostrar(id, visible) {
 function irA(vista) {
   vistaConAgua(vista !== 'registros');
   cerrarEditorMes(false);   // fase 22: el editor abierto en «Mes» no sobrevive a un cambio de pestaña
+  cortarMudanza();          // ni los depósitos a medio mover (fase 29)
+  cerrarPanel();
   mostrar('vista-dictar', vista === 'dictar');
   mostrar('vista-mes', vista === 'mes');
   mostrar('vista-ahorro', vista === 'ahorro');
@@ -45,7 +47,10 @@ function irA(vista) {
   // Siempre datos frescos: la hoja puede haber cambiado. «Mes» vuelve al mes que estabas mirando
   // (memoria solo mientras la app sigue abierta; al abrirla, el mes por defecto).
   if (vista === 'dictar') cargarBandeja();
-  if (vista === 'mes') cargarMes(mesDestino);
+  if (vista === 'mes') {
+    cargarMes(mesDestino);
+    pedirAhorroMes();   // el depósito del ahorro (fase 29)
+  }
   if (vista === 'ahorro') cargarAhorro();
   if (vista === 'registros') cargarRegistros();
   document.querySelectorAll('.barra button').forEach((b) => {
@@ -847,6 +852,8 @@ async function cargarMes(etiqueta) {
 // sale al dejar de tocar.
 function irAMes(etiqueta) {
   cerrarEditorMes(false);
+  cortarMudanza();
+  depositoAbierto = null;
   peticionMes++; // la respuesta que esté en camino ya no es la del mes que quieres ver
   mesDestino = etiqueta;
   const guardado = cacheMes.get(etiqueta);
@@ -932,16 +939,11 @@ function pintarMes(origen) {
   nivelar('marea-mes', c.ingreso > 0 ? c.restante / c.ingreso : 0);   // la parte del ingreso que queda
   pintarReparto(r);
 
-  // Fase 22: con un editor abierto en este mes, las tarjetas no se repintan (borrarían lo que escribes): se repintan al
-  // cerrarlo. Las cifras sí se actualizan.
+  // Fase 22: con un editor abierto en este mes (o moviendo los depósitos, fase 29), la lista no se repinta: se perdería lo que
+  // escribes o el que llevas en el dedo. Se repinta al terminar. Las cifras sí se actualizan.
   if (editorMes && editorMes.etiqueta !== r.etiqueta) cerrarEditorMes(false);
-  if (editorMes) {
-    repintarMesPendiente = origen;
-  } else {
-    $('mes-categorias').replaceChildren(...(r.categorias.length
-      ? r.categorias.map(tarjetaCategoria)
-      : [crear('p', 'vacio', 'Este mes no tiene gastos previstos.')]));
-  }
+  if (editorMes || depositosMoviendose()) repintarMesPendiente = origen;
+  else pintarDepositos();
 
   $('mes-pruebas').textContent = (origen === 'caché' ? 'desde caché' : 'del servidor') + ' · ' + r.ms + ' ms · cuadra ' +
     (r.cuadra ? '✅' : '❌');
@@ -970,7 +972,7 @@ function pintarReparto(r) {
       .map((d) => d.tipo === 'arrastre' ? lineaArrastre(d, r) : lineaTipo(d, r.etiqueta)));
   }
   $('reparto-lineas').replaceChildren(...(r.ingresos || []).map((i) =>
-    lineaMes(i.concepto || i.tipo, i.fecha ? fechaCorta(i.fecha) : '', i.importe, '')));
+    lineaMes(i.concepto || i.tipo, i.fecha ? fechaCorta(i.fecha) : '', i.importe)));
 }
 
 // «Nómina · prevista 1.000 € · cobrada 1.000 € ✓». Las comisiones salen siempre: desde aquí se pone su previsto.
@@ -1127,103 +1129,358 @@ function textoVez(g) {
   return g.veces > 1 ? '× ' + g.veces : '';
 }
 
-function tarjetaCategoria(k) {
-  const t = crear('article', 'tarjeta categoria-mes');
-  const cab = crear('div', 'categoria-cabecera');
-  cab.append(crear('h3', null, k.nombre), crear('span', 'categoria-total', euros(k.total)));
-  t.append(cab);
+/* ---------- Depósitos (fase 29) ---------- */
 
-  // Las reglas de presupuesto no son un cargo: se ven como barra, no como línea, y no se marcan.
-  // Fase 22: cada línea lleva su lápiz; las de una misma regla («1.ª vez», «2.ª semana») abren el editor de la regla.
-  // Fase 23: una regla con 0 veces este mes sale como «este mes no» (sin casilla), para poder volver a lo habitual.
-  k.reglas.filter((g) => g.tipo !== 'presupuesto').forEach((g) => t.append(conLapiz(
-    g.sin_cargo ? lineaSinCargo(g) : conNotaMes(lineaPagable(g, g.fecha_cargo ? fechaCorta(g.fecha_cargo) : (g.vez ? '' : 'semanal'), textoVez(g)), g),
-    [['Editar ' + g.concepto, g.id, () => editorReglaMes(g)]])));
-  // El lápiz de la barra abre el editor de su regla de presupuesto (normalmente una por categoría).
+// Cada categoría es un depósito: el agua es lo ya gastado de lo previsto. Se abre al tocarlo, con sus gastos por días. El del
+// ahorro está siempre. El icono, el orden y el movimiento están en depositos.js.
+let depositoAbierto = null;   // nombre de la categoría abierta (solo una a la vez)
+const AGUA_ATRAS = 'M0 14C70 0 130 0 200 14S330 28 400 14V400H0Z';
+const AGUA_DELANTE = 'M0 10C60 22 140 22 200 10S340-2 400 10V400H0Z';
+const NIVEL_LLENO = 61;       // % de la altura con todo gastado: el agua no llega a tapar el nombre. Si te pasas, se desborda.
+
+// Sin orden guardado: el ahorro, las categorías con presupuesto y el resto, como en la hoja.
+function depositosPorDefecto() {
+  const ks = mesDatos.categorias;
+  return [ID_AHORRO, ...ks.filter((k) => k.presupuesto > 0).map((k) => k.nombre), ...ks.filter((k) => !(k.presupuesto > 0)).map((k) => k.nombre)];
+}
+
+function pintarDepositos() {
+  const caja = $('mes-categorias');
+  const foco = caja.contains(document.activeElement) ? document.activeElement.closest('.deposito') : null;
+  const items = ordenarDepositos(depositosPorDefecto()).map((id) => {
+    const k = mesDatos.categorias.find((x) => x.nombre === id);
+    return { id, k, ancho: !k || k.presupuesto > 0 };
+  });
+  const enteros = anchosDepositos(items.map((x) => ({ ancho: x.ancho || x.id === depositoAbierto })));
+  caja.replaceChildren(...items.map((x, i) => {
+    const d = x.k ? depositoCategoria(x.k) : depositoAhorro();
+    d.dataset.ancho = x.ancho ? 'si' : 'no';   // ancho de por sí: siempre ocupa la fila
+    d.classList.toggle('entero', enteros[i]);
+    return d;
+  }));
+  if (!mesDatos.categorias.length) caja.append(crear('p', 'vacio', 'Este mes no tiene gastos previstos.'));
+  if (foco) {
+    const nuevo = caja.querySelector('.deposito[data-deposito="' + CSS.escape(foco.dataset.deposito) + '"] > button');
+    if (nuevo) nuevo.focus({ preventScroll: true });
+  }
+}
+
+// La parte común: agua hasta el nivel (en %), icono, nombre, cifra y nota.
+function deposito(id, nombre, icono, cifra, nota, nivel) {
+  const d = crear('article', 'deposito');
+  d.dataset.deposito = id;
+  d.dataset.nombre = nombre;
+  d.append(aguaDeposito(nivel));
+  const boton = crear('button', 'deposito-boton');
+  boton.type = 'button';
+  boton.append(cabezaDeposito(nombre, icono), pieDeposito(cifra, nota));
+  d.append(boton);
+  return d;
+}
+
+function aguaDeposito(nivel) {
+  const agua = crear('div', 'agua');
+  agua.setAttribute('aria-hidden', 'true');
+  agua.style.setProperty('--nivel-deposito', Math.max(5, nivel).toFixed(1) + '%');
+  agua.append(trazoSvg(AGUA_ATRAS, '0 0 400 400'), trazoSvg(AGUA_DELANTE, '0 0 400 400'));
+  return agua;
+}
+
+function cabezaDeposito(nombre, icono) {
+  const cabeza = crear('span', 'deposito-nombre');
+  cabeza.append(icono ? trazoSvg(ICONOS_DEPOSITO[icono], '0 0 24 24') : crear('span', 'deposito-inicial', nombre[0].toUpperCase()),
+    crear('span', null, nombre));
+  return cabeza;
+}
+
+function pieDeposito(cifra, nota) {
+  const pie = crear('span', 'deposito-pie');
+  pie.append(crear('strong', null, cifra), crear('span', 'deposito-nota', nota));
+  return pie;
+}
+
+function depositoCategoria(k) {
+  const lineas = [...k.reglas.filter((g) => g.tipo !== 'presupuesto' && !g.sin_cargo), ...k.movimientos];
+  const suma = (l) => Math.round(l.reduce((s, x) => s + x.importe, 0) * 100) / 100;
+  const gastado = suma(lineas);
+  const porPagar = lineas.filter((x) => !x.pagado).length;
+  const conTope = k.presupuesto > 0;
+  const pasado = conTope && k.puntuales > k.presupuesto;
+  const abierto = depositoAbierto === k.nombre;
+
+  const notas = [];
+  if (pasado) notas.push('Te has pasado ' + euros(Math.round((k.puntuales - k.presupuesto) * 100) / 100));
+  else if (conTope) notas.push('Quedan ' + euros(k.disponible) + ' de ' + euros(k.presupuesto));
+  if (porPagar) notas.push(porPagar + ' por pagar');
+  if (!notas.length) notas.push(lineas.length ? lineas.length + (lineas.length === 1 ? ' gasto' : ' gastos') : 'Este mes no');
+
+  // Con presupuesto, lo gastado de lo previsto; sin él, lo pagado de lo que hay.
+  const parte = conTope ? gastado / k.total : gastado > 0 ? suma(lineas.filter((x) => x.pagado)) / gastado : 0;
+  const { icono, tono } = aspectoDeposito(k.nombre);
+  const d = deposito(k.nombre, k.nombre, icono, euros(gastado), notas.join(' · '), pasado || abierto ? 100 : NIVEL_LLENO * Math.min(1, parte));
+  d.classList.add('tono-' + tono);
+  d.classList.toggle('pasado', pasado);
+  d.classList.toggle('abierto', abierto);
+  d.classList.toggle('lleno', pasado || abierto);
+  const boton = d.querySelector('button');
+  boton.setAttribute('aria-expanded', String(abierto));
+  boton.addEventListener('click', () => {
+    depositoAbierto = abierto ? null : k.nombre;
+    pintarDepositos();
+    if (!abierto) $('mes-categorias').querySelector('.deposito.abierto').scrollIntoView({ block: 'nearest', behavior: sinAnimaciones() ? 'auto' : 'smooth' });
+  });
+  if (abierto) d.append(dentroDeposito(k));
+  return d;
+}
+
+// Lo que hay dentro: el presupuesto, los cargos fijos y los gastos por días, del más reciente al más antiguo.
+function dentroDeposito(k) {
+  const dentro = crear('div', 'deposito-dentro');
+  const grupo = (titulo, filas, total) => {
+    const g = crear('section', 'dia-mes');
+    const cab = crear('h4', null, titulo);
+    if (total != null) cab.append(crear('span', null, euros(total)));
+    g.append(cab, ...filas);
+    dentro.append(g);
+  };
+  const suma = (l) => Math.round(l.reduce((s, x) => s + x.importe, 0) * 100) / 100;
   const presupuestos = k.reglas.filter((g) => g.tipo === 'presupuesto');
-  if (k.presupuesto > 0) {
-    t.append(conLapiz(barraPresupuesto(k), presupuestos.map((g) =>
-      ['Editar el presupuesto ' + g.concepto, g.id, () => editorReglaMes(g)])));
+  if (presupuestos.length) grupo('Presupuesto del mes', presupuestos.map((g) => lineaGasto(g, '', () => editorReglaMes(g), false)));
+
+  // Fase 17: una regla de varias veces trae una línea por vez, con su casilla; todas abren el editor de la regla.
+  const fijos = k.reglas.filter((g) => g.tipo !== 'presupuesto');
+  if (fijos.length) grupo('Cargos fijos', fijos.map((g) => lineaGasto(g,
+    [g.fecha_cargo ? fechaCorta(g.fecha_cargo) : (g.vez ? '' : 'cada semana'), textoVez(g), textoNotaMes(g)].filter((x) => x).join(' · '),
+    () => editorReglaMes(g))), fijos.length > 1 ? suma(fijos) : null);
+
+  const porDia = new Map();
+  k.movimientos.slice().reverse().forEach((m) => porDia.set(m.fecha, [...(porDia.get(m.fecha) || []), m]));
+  porDia.forEach((ms, fecha) => grupo(nombreDia(fecha), ms.map((m) => lineaGasto(m, '', () => editorRegistro({ id: m.id,
+    concepto: m.concepto, importe: m.importe, categoria: k.nombre, fecha: m.fecha }, 'Movimientos', destinoMes()))), ms.length > 1 ? suma(ms) : null));
+  return dentro;
+}
+
+// "2026-12-26" → «Hoy», «Ayer» o «Sábado 26 dic».
+function nombreDia(iso) {
+  const [a, m, d] = iso.split('-').map(Number);
+  const dia = new Date(a, m - 1, d);
+  const hoy = new Date();
+  const dias = Math.round((new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) - dia) / 864e5);
+  if (dias === 0) return 'Hoy';
+  if (dias === 1) return 'Ayer';
+  const semana = dia.toLocaleDateString('es-ES', { weekday: 'long' });
+  return semana[0].toUpperCase() + semana.slice(1) + ' ' + fechaCorta(iso);
+}
+
+// Un gasto: tocarlo abre su editor. Solo lo que falta por pagar lleva casilla; lo pagado se desmarca desde el editor.
+function lineaGasto(g, detalle, crearEditor, pagable = !g.sin_cargo) {
+  const linea = crear('div', 'gasto-mes');
+  if (pagable && (!g.pagado || g.guardando)) {
+    const zona = crear('label', 'gasto-casilla');
+    const casilla = entrada('checkbox', '');
+    casilla.checked = g.pagado;
+    casilla.disabled = !!g.guardando;
+    casilla.setAttribute('aria-label', 'Marcar ' + g.concepto + ' como pagado');
+    const datos = mesDatos;
+    casilla.addEventListener('change', () => marcarPago(datos, g, casilla.checked));
+    zona.append(casilla);
+    linea.append(zona);
+    linea.classList.add('por-pagar');
   }
-  if (k.movimientos.length) {
-    const movs = crear('div', 'movimientos-mes');
-    k.movimientos.forEach((m) => movs.append(conLapiz(lineaPagable(m, fechaCorta(m.fecha), ''),
-      [['Editar ' + m.concepto, m.id, () => editorRegistro({ id: m.id, concepto: m.concepto, importe: m.importe,
-        categoria: k.nombre, fecha: m.fecha }, 'Movimientos', destinoMes())]])));
-    t.append(movs);
+  const boton = crear('button');
+  boton.type = 'button';
+  const nombre = crear('span', 'gasto-nombre', g.concepto);
+  if (detalle) nombre.append(crear('small', null, detalle));
+  boton.append(nombre, crear('span', 'gasto-importe', g.sin_cargo ? '—' : euros(g.importe)));
+  boton.addEventListener('click', () => abrirEditorMes(g, crearEditor, pagable));
+  linea.append(boton);
+  return linea;
+}
+
+/* ---------- El depósito del ahorro ---------- */
+
+// Los totales, el progreso y la cuota vienen de la hoja (acción «ahorros»), como en la pestaña Ahorro. En una cuenta conjunta
+// los dos ven el mismo depósito.
+let ahorroFallo = false;
+
+async function pedirAhorroMes() {
+  try {
+    datosAhorro = await api('ahorros');
+    ahorroFallo = false;
+    pintarAhorro();
+  } catch (err) {
+    ahorroFallo = true;   // se queda lo que hubiera: el mes no depende del ahorro
   }
-  return t;
+  repintarDepositos();
+}
+
+// Si «Mes» está a la vista y no se está editando ni moviendo; si no, al terminar.
+function repintarDepositos() {
+  if (!mesDatos || $('vista-mes').classList.contains('oculto')) return;
+  if (editorMes || depositosMoviendose()) repintarMesPendiente = repintarMesPendiente || 'caché';
+  else pintarDepositos();
+}
+
+function depositoAhorro() {
+  const a = datosAhorro;
+  const o = a && a.objetivo;
+  const nota = !a ? (ahorroFallo ? 'No se ha podido cargar' : 'Cargando…')
+    : o ? Math.round(o.progreso || 0) + ' % de ' + euros(o.importe) : 'Ponte un objetivo';
+  const d = deposito(ID_AHORRO, 'Ahorro' + (o ? ' · ' + o.nombre : ''), 'hucha', a ? euros(a.total) : '—', nota,
+    o ? Math.min(100, o.progreso || 0) : a ? 30 : 0);
+  d.classList.add('deposito-ahorro');
+  if (o) d.append(marcasDeposito());
+  d.querySelector('button').addEventListener('click', () => (datosAhorro ? abrirAhorroMes() : pedirAhorroMes()));
+  return d;
+}
+
+function marcasDeposito() {
+  const marcas = crear('div', 'marcas');
+  marcas.setAttribute('aria-hidden', 'true');
+  [25, 50, 75].forEach((n) => {
+    const m = crear('i', n === 50 ? 'media' : null, n === 50 ? '50 %' : null);
+    m.style.setProperty('--altura', n + '%');
+    marcas.append(m);
+  });
+  return marcas;
+}
+
+// El panel del ahorro: lo de cada uno, lo que falta y aportar (la acción «ahorro», como en la pestaña).
+function abrirAhorroMes() {
+  const a = datosAhorro;
+  const o = a.objetivo;
+  const cuerpo = crear('div', 'editor');
+
+  const cifras = crear('dl', 'panel-cifras');
+  [['Inicial', a.inicial], ['Tú', a.yo], [a.conjunta ? a.conjunta.otro_visible : 'Pareja', a.pareja]].forEach(([texto, n]) => {
+    const c = crear('div');
+    c.append(crear('dt', null, texto), crear('dd', null, euros(n)));
+    cifras.append(c);
+  });
+  const frases = [];
+  if (o) frases.push(o.falta > 0 ? 'Faltan ' + euros(o.falta) + (o.al_mes ? ': ' + euros(o.al_mes) + ' al mes hasta el ' + fecha(o.fecha) : '') + '.' : 'Objetivo conseguido.');
+  if (a.programado) frases.push('Programado: ' + conSigno(a.programado) + '.');
+  cuerpo.append(cifras);
+  if (frases.length) cuerpo.append(crear('p', 'ahorro-explica', frases.join(' ')));
+
+  const importe = entrada('text', '');
+  importe.inputMode = 'decimal';
+  const mensaje = crear('p', 'estado');
+  mensaje.setAttribute('role', 'status');
+  const aportar = crear('button', 'btn-primario', 'Aportar hoy');
+  aportar.type = 'button';
+  aportar.addEventListener('click', async () => {
+    const n = Math.round(Number(importe.value.replace(',', '.')) * 100) / 100;
+    if (!(n > 0)) return avisarEn(mensaje, 'Escribe un importe válido.', true);
+    aportar.disabled = true;
+    avisarEn(mensaje, 'Apuntando…');
+    try {
+      const r = await api('ahorro', { tipo: 'aportación', quien: 'yo', importe: n, fecha: a.hoy, concepto: '' });
+      cerrarPanel();
+      notificar('✓ ' + r.desc + (r.mes ? ' · cuenta en ' + partirEtiqueta(r.mes)[0] : ''), true);
+      aplicarAhorro(r);
+      repintarDepositos();
+      if (!$('vista-mes').classList.contains('oculto')) await cargarMes(mesDestino);   // lo aportado sale de tu mes
+    } catch (err) {
+      avisarEn(mensaje, err.message, true);
+      aportar.disabled = false;
+    }
+  });
+  const ver = crear('button', 'btn-borde', 'Ver movimientos y objetivo');
+  ver.type = 'button';
+  ver.addEventListener('click', () => irA('ahorro'));
+  cuerpo.append(campo('Aportar (€)', importe), aportar, ver, mensaje);
+  abrirPanel('Ahorro', o ? o.nombre + ' · ' + euros(a.total) + ' de ' + euros(o.importe) : euros(a.total) + ' en total', cuerpo);
+}
+
+/* ---------- Panel que sube desde abajo (fase 29) ---------- */
+
+function abrirPanel(titulo, sub, ...contenido) {
+  $('panel-titulo').textContent = titulo;
+  $('panel-sub').textContent = sub;
+  $('panel-cuerpo').replaceChildren(...contenido);
+  const p = $('panel');
+  if (!p.open) p.showModal();
+  p.scrollTop = 0;
+  $('panel-titulo').focus({ preventScroll: true });   // el foco, en el título: en un campo abriría el teclado
+}
+
+function cerrarPanel() {
+  if ($('panel').open) $('panel').close();
+}
+
+// Se cierra también deslizándolo hacia abajo desde la cabecera.
+const CIERRE_PANEL_PX = 90;
+let gestoPanel = null;   // y donde empezó
+
+function moverPanel(e) {
+  if (gestoPanel == null) return;
+  $('panel').style.setProperty('--bajada', Math.max(0, e.clientY - gestoPanel) + 'px');
+}
+
+function soltarPanel(e) {
+  if (gestoPanel == null) return;
+  const cerrar = e.type === 'pointerup' && e.clientY - gestoPanel > CIERRE_PANEL_PX;
+  gestoPanel = null;
+  $('panel').classList.remove('arrastrando');
+  if (cerrar) cerrarPanel();
+  $('panel').style.removeProperty('--bajada');
 }
 
 /* ---------- Editar desde «Mes» (fase 22) ---------- */
 
-// Cualquier gasto se corrige desde su mes: el lápiz despliega debajo el mismo editor de «Mis registros». Un editor a la
-// vez; mientras está abierto, una actualización del mes no repinta las tarjetas. Al guardar se pide el mes otra vez.
-let editorMes = null;             // { etiqueta, id (de la línea), caja, lapiz, mensaje }
-let repintarMesPendiente = null;  // el origen del último pintado que se saltó mientras se editaba
+// Cualquier gasto se corrige desde su mes: al tocarlo sube el panel con el mismo editor de «Mis registros». Mientras está
+// abierto, una actualización del mes no repinta los depósitos. Al guardar se pide el mes otra vez.
+let editorMes = null;             // { etiqueta, mensaje }
+let repintarMesPendiente = null;  // el origen del último pintado que se saltó mientras se editaba o se movían
 
-// La línea (o la barra) y, a su derecha, un lápiz por cada [etiqueta accesible, id, crearEditor]. El lápiz va fuera del
-// <label>: tocarlo nunca marca la casilla.
-function conLapiz(contenido, editores) {
-  const fila = crear('div', 'linea-editable');
-  const lapices = crear('div', 'lapices');
-  editores.forEach(([texto, id, crearEditor]) => {
-    const lapiz = crear('button', 'linea-editar');
-    lapiz.type = 'button';
-    lapiz.setAttribute('aria-label', texto);
-    lapiz.setAttribute('aria-expanded', String(!!editorMes && editorMes.id === id));
-    lapiz.append(iconoLapiz());
-    lapiz.addEventListener('click', () => abrirEditorMes(id, fila, lapiz, crearEditor));
-    lapices.append(lapiz);
-  });
-  fila.append(contenido, lapices);
-  return fila;
-}
-
-function iconoLapiz() {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  const trazo = document.createElementNS(ns, 'path');
-  trazo.setAttribute('d', 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4');
-  svg.append(trazo);
-  return svg;
-}
-
-async function abrirEditorMes(id, fila, lapiz, crearEditor) {
-  if (editorMes && editorMes.id === id) return cerrarEditorMes();   // el mismo lápiz otra vez: se cierra (y se repinta si llegó algo)
-  cerrarEditorMes(false);   // otro abierto: se cambia por este sin repintar (la fila de este lápiz tiene que seguir en pantalla)
-  const caja = crear('div', 'editor-mes');
+async function abrirEditorMes(g, crearEditor, pagable) {
+  cerrarEditorMes(false);
   const mensaje = crear('p', 'estado editor-mes-estado');
-  fila.after(caja);
-  lapiz.setAttribute('aria-expanded', 'true');
-  editorMes = { etiqueta: mesDatos.etiqueta, id, caja, lapiz, mensaje };
+  mensaje.setAttribute('role', 'status');
+  const este = { etiqueta: mesDatos.etiqueta, mensaje };
+  const sub = g.fecha ? nombreDia(g.fecha) : g.tipo === 'presupuesto' ? 'Presupuesto de cada mes' : 'Cargo fijo' + (g.vez ? ' · ' + textoVez(g) : '');
+  editorMes = este;
+  abrirPanel(g.concepto, sub, crear('p', 'estado', 'Cargando…'));
   // El editor necesita las categorías, el «hoy» del servidor y los datos de las reglas: los de «Mis registros».
   if (!registros) {
-    caja.append(crear('p', 'estado', 'Cargando…'));
     try {
       await pedirRegistros();
     } catch (err) {
-      if (editorMes && editorMes.caja === caja) caja.replaceChildren(crear('p', 'estado error', err.message));
+      if (editorMes === este) $('panel-cuerpo').replaceChildren(crear('p', 'estado error', err.message));
       return;
     }
-    if (!editorMes || editorMes.caja !== caja) return;   // se cerró mientras cargaba
+    if (editorMes !== este) return;   // se cerró mientras cargaba
   }
-  caja.replaceChildren(crearEditor(), mensaje);
+  $('panel-cuerpo').replaceChildren(...(pagable ? [casillaPagado(g)] : []), crearEditor(), mensaje);
+}
+
+// Marcar o desmarcar como pagado, al momento y sin «Guardar cambios».
+function casillaPagado(g) {
+  const datos = mesDatos;
+  const etiqueta = crear('label', 'ajuste panel-pagado', 'Pagado');
+  const casilla = entrada('checkbox', '');
+  casilla.checked = g.pagado;
+  casilla.disabled = !!g.guardando;
+  casilla.dataset.pago = g.id;
+  casilla.addEventListener('change', () => marcarPago(datos, g, casilla.checked));
+  etiqueta.append(casilla);
+  return etiqueta;
 }
 
 // repintar = false cuando enseguida se va a pintar otra cosa (otro editor, otro mes, otra pestaña).
 function cerrarEditorMes(repintar = true) {
   if (!editorMes) return;
-  editorMes.caja.remove();
-  editorMes.lapiz.setAttribute('aria-expanded', 'false');
   editorMes = null;
-  if (repintar && repintarMesPendiente && mesDatos) {
-    const origen = repintarMesPendiente;
-    repintarMesPendiente = null;
-    pintarMes(origen);
-  }
+  cerrarPanel();
+  if (repintar) repintarLoPendiente();
+}
+
+function repintarLoPendiente() {
+  if (!repintarMesPendiente || !mesDatos) return;
+  const origen = repintarMesPendiente;
+  repintarMesPendiente = null;
+  pintarMes(origen);
 }
 
 // La regla con sus datos de siempre (importe de cada vez, veces, categoría), los de «Mis registros». Fase 24: en «Mes», un
@@ -1254,6 +1511,7 @@ function destinoMes() {
       if (!editorMes) return;
       editorMes.mensaje.textContent = texto;
       editorMes.mensaje.classList.toggle('error', esError);
+      if (texto) editorMes.mensaje.scrollIntoView({ block: 'nearest' });
     },
     async hecho(x) {
       cerrarEditorMes(false);
@@ -1272,56 +1530,27 @@ function sumarDias(iso, dias) {
   return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().slice(0, 10);
 }
 
-function lineaMes(concepto, cuando, importe, veces, etiqueta = 'div') {
-  const linea = crear(etiqueta, 'linea-mes');
-  linea.append(crear('span', 'linea-concepto', concepto),
-    crear('span', 'linea-fecha', [cuando, veces].filter((x) => x).join(' ')),
-    crear('span', 'linea-importe', euros(importe)));
+// Un ingreso en el reparto de la cabecera.
+function lineaMes(concepto, cuando, importe) {
+  const linea = crear('div', 'linea-mes');
+  linea.append(crear('span', 'linea-concepto', concepto), crear('span', 'linea-fecha', cuando), crear('span', 'linea-importe', euros(importe)));
   return linea;
 }
 
 // Fases 23 y 24: bajo el nombre, solo en la primera línea de una regla con excepción este mes: «1 vez este mes · normalmente
 // 2», «65 € este mes · normalmente 40 €» o, con las dos cosas, «1 × 15 € este mes · normalmente 2 × 12 €» (corta: sin
 // «,00» en los importes redondos).
-function conNotaMes(linea, g) {
-  if ((g.excepcion == null && g.importe_excepcion == null) || (g.vez && g.vez > 1)) return linea;
+function textoNotaMes(g) {
+  if (g.sin_cargo) return 'este mes no · normalmente ' + g.veces_normales;   // excepción de 0 veces (fase 23)
+  if ((g.excepcion == null && g.importe_excepcion == null) || (g.vez && g.vez > 1)) return '';
   const corto = (n) => (Number.isInteger(n) ? n + ' €' : euros(n));
-  let texto;
-  if (g.importe_excepcion == null) texto = textoVecesMes(g.excepcion) + ' este mes · normalmente ' + g.veces_normales;
-  else if (g.excepcion == null) texto = corto(g.importe_excepcion) + ' este mes · normalmente ' + corto(g.importe_normal);
-  else texto = g.excepcion + ' × ' + corto(g.importe_excepcion) + ' este mes · normalmente ' + g.veces_normales + ' × ' + corto(g.importe_normal);
-  linea.querySelector('.linea-concepto').append(crear('small', 'nota-mes', texto));
-  return linea;
-}
-
-// Fase 23: la regla que este mes no se cobra (excepción de 0 veces): sin casilla ni importe.
-function lineaSinCargo(g) {
-  const linea = lineaMes(g.concepto, g.fecha_cargo ? fechaCorta(g.fecha_cargo) : '', 0, '');
-  linea.classList.add('linea-sin-cargo');
-  linea.prepend(crear('span', 'sin-casilla'));   // el hueco de la casilla, para que el nombre quede alineado con los demás
-  linea.querySelector('.linea-importe').textContent = '—';
-  linea.querySelector('.linea-concepto').append(crear('small', 'nota-mes', 'este mes no · normalmente ' + g.veces_normales));
-  return linea;
+  if (g.importe_excepcion == null) return textoVecesMes(g.excepcion) + ' este mes · normalmente ' + g.veces_normales;
+  if (g.excepcion == null) return corto(g.importe_excepcion) + ' este mes · normalmente ' + corto(g.importe_normal);
+  return g.excepcion + ' × ' + corto(g.importe_excepcion) + ' este mes · normalmente ' + g.veces_normales + ' × ' + corto(g.importe_normal);
 }
 
 function textoVecesMes(n) {
   return n + (n === 1 ? ' vez' : ' veces');
-}
-
-// Cargo fijo o gasto puntual (fase 11.2) con su casilla de «pagado»: toda la línea es la zona de toque (un <label>).
-function lineaPagable(g, cuando, veces) {
-  const linea = lineaMes(g.concepto, cuando, g.importe, veces, 'label');
-  linea.classList.add('linea-cargo');
-  linea.classList.toggle('pagada', g.pagado);
-  linea.dataset.id = g.id;
-  const casilla = crear('input');
-  casilla.type = 'checkbox';
-  casilla.checked = g.pagado;
-  casilla.disabled = !!g.guardando;
-  const datos = mesDatos;
-  casilla.addEventListener('change', () => marcarPago(datos, g, casilla.checked));
-  linea.prepend(casilla);
-  return linea;
 }
 
 // Marcado optimista: la casilla y el pendiente cambian al instante; si el servidor falla, vuelven atrás.
@@ -1341,7 +1570,7 @@ async function marcarPago(datos, g, pagado) {
     g.guardando = false;
     pagos.cambios++;
     pagos.enVuelo--;
-    pintarCasilla(datos, g);
+    pintarPago(datos, g);
   }
 }
 
@@ -1349,40 +1578,19 @@ function aplicarPago(datos, g, pagado) {
   g.pagado = pagado;
   const c = datos.cabecera;
   c.pendiente = Math.round((c.pendiente + (pagado ? -g.importe : g.importe)) * 100) / 100;
-  pintarCasilla(datos, g);
+  pintarPago(datos, g);
 }
 
-// La línea se busca cada vez: si el mes se ha repintado, la de antes ya no está en pantalla.
-function pintarCasilla(datos, g) {
+// Cambian el pendiente, el agua y la línea; y, si el panel de ese gasto está abierto, su casilla.
+function pintarPago(datos, g) {
   if (datos !== mesDatos) return; // ya estás en otro mes: sus datos cambian, la pantalla no
   $('mes-pendiente').textContent = euros(datos.cabecera.pendiente);
-  const linea = document.querySelector('.linea-cargo[data-id="' + CSS.escape(g.id) + '"]');
-  if (!linea) return;
-  linea.classList.toggle('pagada', g.pagado);
-  const casilla = linea.querySelector('input');
-  casilla.checked = g.pagado;
-  casilla.disabled = !!g.guardando;
-}
-
-function barraPresupuesto(k) {
-  const caja = crear('div', 'presupuesto');
-  const pasado = k.puntuales > k.presupuesto;
-  caja.classList.toggle('pasado', pasado);
-
-  const barra = crear('div', 'presupuesto-barra');
-  barra.setAttribute('role', 'progressbar');
-  barra.setAttribute('aria-valuemin', '0');
-  barra.setAttribute('aria-valuemax', String(k.presupuesto));
-  barra.setAttribute('aria-valuenow', String(k.puntuales));
-  const relleno = crear('span');
-  relleno.style.width = Math.min(100, (k.puntuales / k.presupuesto) * 100) + '%';
-  barra.append(relleno);
-
-  const gastado = k.puntuales.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const exceso = Math.round((k.puntuales - k.presupuesto) * 100) / 100;
-  caja.append(barra, crear('p', 'presupuesto-texto', gastado + ' de ' + euros(k.presupuesto) + ' · ' +
-    (pasado ? 'te has pasado ' + euros(exceso) : 'quedan ' + euros(k.disponible))));
-  return caja;
+  const casilla = $('panel').querySelector('input[data-pago="' + CSS.escape(g.id) + '"]');
+  if (casilla) {
+    casilla.checked = g.pagado;
+    casilla.disabled = !!g.guardando;
+  }
+  repintarDepositos();
 }
 
 /* ---------- Ahorro (fase 16) ---------- */
@@ -2367,6 +2575,7 @@ $('deshacer').addEventListener('click', async (e) => {
     if (!$('vista-registros').classList.contains('oculto')) await cargarRegistros();
     if (!$('vista-mes').classList.contains('oculto')) {
       cerrarEditorMes(false);   // fase 22: sus datos ya no valen
+      pedirAhorroMes();   // puede ser una aportación (fase 29)
       repintarMesPendiente = null;
       await cargarMes(mesDatos && mesDatos.etiqueta);
     }
@@ -2426,6 +2635,41 @@ $('form-ingreso').addEventListener('change', (e) => {
   actualizarIngreso();
 });
 $('ingreso-importe').addEventListener('input', () => { importeAuto = $('ingreso-importe').value === ''; });
+
+// Depósitos (fase 29): moverlos y el panel.
+prepararMudanza($('mes-categorias'), () => {
+  // El que esté abierto se cierra sin repintar: puede ser el que se está cogiendo.
+  depositoAbierto = null;
+  $('mes-categorias').querySelectorAll('.deposito.abierto').forEach((d) => {
+    d.classList.remove('abierto');
+    d.querySelector('.deposito-dentro').remove();
+    d.querySelector('button').setAttribute('aria-expanded', 'false');
+  });
+}, () => {
+  repintarMesPendiente = null;
+  if (mesDatos) pintarMes('caché');
+});
+$('mover-depositos').addEventListener('click', () => {
+  if (!mesDatos) return;
+  empezarMudanza();
+  $('mes-categorias').querySelector('.deposito > button').focus({ preventScroll: true });
+  $('mes-categorias').scrollIntoView({ block: 'start', behavior: sinAnimaciones() ? 'auto' : 'smooth' });
+});
+$('mover-listo').addEventListener('click', terminarMudanza);
+$('mover-restablecer').addEventListener('click', () => restablecerOrden(depositosPorDefecto()));
+
+$('panel').addEventListener('close', () => { if (!$('panel').open) cerrarEditorMes(); });   // también con Escape
+$('panel').addEventListener('click', (e) => { if (e.target === $('panel')) cerrarPanel(); });   // tocar fuera
+$('panel-cerrar').addEventListener('click', cerrarPanel);
+$('panel-agarre').addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button')) return;
+  gestoPanel = e.clientY;
+  $('panel').classList.add('arrastrando');
+  $('panel-agarre').setPointerCapture(e.pointerId);
+});
+$('panel-agarre').addEventListener('pointermove', moverPanel);
+$('panel-agarre').addEventListener('pointerup', soltarPanel);
+$('panel-agarre').addEventListener('pointercancel', soltarPanel);
 
 $('mes-anterior').addEventListener('click', () => moverMes(-1));
 $('mes-ingreso').addEventListener('click', alternarReparto);
