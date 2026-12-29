@@ -490,7 +490,6 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
   box-shadow: var(--sombra-tarjeta);
   overflow: hidden;
 }
-.registro.abierto { border: 2px solid var(--primario); background: var(--cristal); }
 
 .registro-cabecera {
   width: 100%;
@@ -510,7 +509,7 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 
 .editor { display: flex; flex-direction: column; gap: 14px; padding: 4px 16px 16px; border-top: 1px solid var(--borde); padding-top: 16px; }
 .editor fieldset { margin: 0; padding: 0; border: none; display: flex; flex-direction: column; gap: 10px; }
-.editor > .btn-suave { flex: none; }
+.editor > button { flex: none; }   /* en columna, flex: 1 los aplastaría */
 .editor .separador { width: 100%; margin: 2px 0; border: none; border-top: 1px solid var(--borde); }
 .editor legend { padding: 0; margin-bottom: 8px; font-size: 14px; font-weight: 600; color: var(--secundario); }
 .opcion { display: flex; align-items: center; gap: 10px; font-size: 15px; }
@@ -714,7 +713,6 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .movimiento { display: flex; flex-direction: column; gap: 10px; padding: 16px 0; border-top: 1px solid var(--borde); }
 .movimiento:last-child { padding-bottom: 4px; }
 .movimiento .registro-meta { align-items: center; }
-.movimiento .editor { padding: 6px 0 0; border-top: none; }
 .movimiento .estado { text-align: left; }
 .movimiento-banco { font-size: 13px; color: var(--secundario); overflow-wrap: anywhere; }
 .chip-ia { border-style: dashed; color: var(--acento-tinta); }   /* lo ha propuesto la IA, no la persona */
@@ -908,10 +906,9 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .panel-agarre p { margin: 1px 0 0; font-size: 13px; color: var(--secundario); }
 #panel-cuerpo { display: flex; flex-direction: column; gap: 14px; }
 .panel .editor { padding: 0; border: 0; }
-.panel .editor > .btn-borde, .panel .editor > .btn-primario { flex: none; }
 .panel-pagado { min-height: 48px; padding: 0 16px; border-radius: 16px; border: 1px solid var(--borde); background: var(--superficie); font-weight: 600; }
 .panel .estado:empty { display: none; }
-.editor-mes-estado { text-align: left; }
+.editor-mensaje { text-align: left; }
 .panel-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
 .panel-cifras dt { font-size: 13px; color: var(--secundario); }
 .panel-cifras dd { margin: 1px 0 0; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }

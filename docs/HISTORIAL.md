@@ -4,6 +4,15 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
+**Fase 31 — Un solo panel para editar (v2.25) — en pruebas en el iPhone.** `?v=` 7.30.0. Lo que quedaba del plan de la 30: en Registros, Ahorro y «Por revisar» el editor se
+abría dentro de la lista y empujaba lo demás. Ahora sube en el mismo panel que en Inicio y Mes. Solo cambia la app; los campos y las reglas de cada editor son los mismos.
+- **Un solo camino:** `abrirEditor` (título, subtítulo, editor y a dónde vuelve) y `ejecutarEditor` (avisa dentro del panel, llama al servidor, cierra, Deshacer y recarga).
+  Sustituyen a los tres que había (`destinoRegistros`, `destinoMes` y `accionAhorro`) y a las variables que recordaban qué tarjeta estaba abierta.
+- **Lo escrito no se pierde:** si falla, el error sale dentro y el panel sigue abierto; y si llegan datos nuevos, se repinta la lista de debajo, no el editor.
+- En «Por revisar», aceptar la propuesta sigue siendo un toque en la lista; el panel es para «Cambiar» o «Elegir qué es».
+- De paso: «Eliminar» salía aplastado (24 px) al editar un ingreso o un movimiento de ahorro; ahora mide 46.
+Probado en local con el servidor simulado y la v1 real, en claro y en oscuro. **Falta el iPhone.** Queda del plan la curva de gasto.
+
 **Fase 30 — Inicio y calendario (v2.24) — hecha.** Confirmada por Pau en el iPhone, también el micrófono dentro del panel (y con él, la política de contenido de la fase 26). `?v=` 7.29.0. Elegida por Pau entre maquetas (29 dic 2026): tres parejas de portada y calendario → el
 Inicio de «Cuadrícula» con el Mes de «Marea»; y dos formas de colocar los depósitos → «Frascos». Solo cambia la app: ni la hoja, ni Apps Script, ni la API.
 - **Inicio** es la portada, y lo que hasta ahora era «Mes» (con sus flechas de mes). El ahorro y las categorías con presupuesto, fijos; el resto, frascos en una fila que
@@ -18,7 +27,6 @@ Inicio de «Cuadrícula» con el Mes de «Marea»; y dos formas de colocar los d
 - Si la app llevaba más de 5 minutos en segundo plano, al volver se piden los datos: la portada no puede enseñar cifras viejas.
 Probado en local con el servidor simulado y la v1 real, en claro, oscuro y a 320 px: 50 comprobaciones, entre ellas que los gastos de diciembre del calendario suman lo mismo que la
 hoja.
-Queda del plan: el panel también para editar en Registros, Ahorro y «Por revisar», y la curva de gasto.
 
 **Arreglo de la fase 29: arrastre y carga (v2.23.1, 29 dic 2026) — hecho.** Confirmado por Pau en el iPhone. `?v=` 7.28.0. Visto por Pau en el iPhone: el arrastre iba a tirones,
 la pantalla subía o bajaba sola y «Mes» salía roto al cargar. Causas, medidas en local contra la versión anterior:

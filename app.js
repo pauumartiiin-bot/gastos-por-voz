@@ -40,7 +40,7 @@ const VISTAS = ['inicio', 'calendario', 'ahorro', 'registros'];
 let vistaActual = null;
 
 function irA(vista) {
-  cerrarEditorMes(false);   // fase 22: el editor abierto no sobrevive a un cambio de pestaña
+  cerrarEditor(false);   // fase 22: el editor abierto no sobrevive a un cambio de pestaña
   cortarMudanza();          // ni los depósitos a medio mover (fase 29)
   cerrarPanel();
   vistaActual = vista;
@@ -704,7 +704,7 @@ async function guardarGasto(e) {
         await api('veces', { id: r.id, veces, conservar_deshacer: true });
         texto += ' · ' + veces + ' veces al mes';
       } catch (err) {
-        texto += ' · no se han podido poner las ' + veces + ' veces: cámbialo en «Mis registros»';
+        texto += ' · no se han podido poner las ' + veces + ' veces: cámbialo en «Registros»';
       }
     }
     if (pendiente) {
@@ -899,7 +899,7 @@ async function cargarMes(etiqueta) {
 // Flechas y «Hoy»: el título (o el mes entero, si está en la caché) cambia al instante y la petición
 // sale al dejar de tocar.
 function irAMes(etiqueta) {
-  cerrarEditorMes(false);
+  cerrarEditor(false);
   cortarMudanza();
   peticionMes++; // la respuesta que esté en camino ya no es la del mes que quieres ver
   mesDestino = etiqueta;
@@ -1328,7 +1328,7 @@ function dentroDeposito(k, datos) {
 }
 
 function editorMovimientoMes(m, categoria) {
-  return editorRegistro({ id: m.id, concepto: m.concepto, importe: m.importe, categoria, fecha: m.fecha }, 'Movimientos', destinoMes());
+  return editorRegistro({ id: m.id, concepto: m.concepto, importe: m.importe, categoria, fecha: m.fecha }, 'Movimientos');
 }
 
 // "2026-12-26" → «Hoy», «Ayer» o «Sábado 26 dic».
@@ -1530,35 +1530,69 @@ function prepararPanel(panel, agarre, alCerrar) {
   panel.addEventListener('close', () => { if (!panel.open) alCerrar(); });
 }
 
-/* ---------- Editar desde «Inicio» y «Mes» (fase 22) ---------- */
+/* ---------- Editar, en el panel (fases 22 y 31) ---------- */
 
-// Cualquier gasto se corrige desde su mes: al tocarlo sube el panel con el mismo editor de «Mis registros». Al guardar se
-// piden los datos otra vez.
-let editorMes = null;             // { mensaje }
-let repintarMesPendiente = null;  // el origen del último pintado que se saltó mientras se movían
+// Un gasto, una regla, un ingreso, un movimiento de ahorro o uno del banco: el editor siempre sube en el panel, y los avisos salen
+// debajo de él. Al terminar se cierra y se piden los datos otra vez.
+let mensajeEditor = null;         // el <p> de los avisos del editor abierto; null si no hay ninguno
+let repintarMesPendiente = null;  // el origen del último pintado que se saltó mientras se movían los depósitos
 
-async function abrirEditorMes(g, crearEditor, datos, pagable) {
-  const lista = listaPanel;   // de dónde viene: la flecha vuelve ahí
-  const mensaje = crear('p', 'estado editor-mes-estado');
+// crearEditor se llama con los datos de «Registros» ya cargados (categorías, «hoy» del servidor, reglas), salvo que diga que no los
+// necesita. antes: lo que va encima del editor. volver: a dónde lleva la flecha.
+async function abrirEditor({ titulo, sub, crearEditor, antes = [], volver = null, conRegistros = true }) {
+  const mensaje = crear('p', 'estado editor-mensaje');
   mensaje.setAttribute('role', 'status');
-  const este = { mensaje };
-  const sub = g.fecha ? nombreDia(g.fecha) : g.tipo === 'presupuesto' ? 'Presupuesto de cada mes' : 'Cargo fijo' + (g.vez ? ' · ' + textoVez(g) : '');
-  editorMes = este;
-  abrirPanel(g.concepto, sub, crear('p', 'estado', 'Cargando…'), lista && (() => {
-    editorMes = null;
-    abrirListaPanel(lista);
-  }));
-  // El editor necesita las categorías, el «hoy» del servidor y los datos de las reglas: los de «Mis registros».
-  if (!registros) {
+  mensajeEditor = mensaje;
+  abrirPanel(titulo, sub, crear('p', 'estado', 'Cargando…'), volver);
+  if (conRegistros && !registros) {
     try {
       await pedirRegistros();
     } catch (err) {
-      if (editorMes === este) $('panel-cuerpo').replaceChildren(crear('p', 'estado error', err.message));
+      if (mensajeEditor === mensaje) $('panel-cuerpo').replaceChildren(crear('p', 'estado error', err.message));
       return;
     }
-    if (editorMes !== este) return;   // se cerró mientras cargaba
+    if (mensajeEditor !== mensaje) return;   // se cerró mientras cargaba
   }
-  $('panel-cuerpo').replaceChildren(...(pagable ? [casillaPagado(g, datos)] : []), crearEditor(), mensaje);
+  $('panel-cuerpo').replaceChildren(...antes, crearEditor(), mensaje);
+}
+
+function avisarEditor(texto, esError = false) {
+  if (!mensajeEditor) return;
+  avisarEn(mensajeEditor, texto, esError);
+  if (texto) mensajeEditor.scrollIntoView({ block: 'nearest' });
+}
+
+// Lo que hace un botón de un editor: avisa, llama al servidor y, si va bien, cierra el panel con su Deshacer. Si falla, lo escrito
+// se queda para corregirlo.
+async function ejecutarEditor(btn, mensajeEspera, fn) {
+  btn.disabled = true;
+  avisarEditor(mensajeEspera);
+  try {
+    const r = await fn();
+    cerrarEditor(false);
+    repintarMesPendiente = null;
+    notificar(r.desc, true);
+    aplicarAhorro(r);   // si trae los totales del ahorro, ya se ven
+    await refrescarTodo();
+  } catch (err) {
+    avisarEditor(err.message, true);
+    btn.disabled = false;
+  }
+}
+
+// Un gasto de «Inicio» o de «Mes»: desde la lista de su categoría o de su día, a la que vuelve la flecha.
+function abrirEditorMes(g, crearEditor, datos, pagable) {
+  const lista = listaPanel;
+  abrirEditor({
+    titulo: g.concepto,
+    sub: g.fecha ? nombreDia(g.fecha) : g.tipo === 'presupuesto' ? 'Presupuesto de cada mes' : 'Cargo fijo' + (g.vez ? ' · ' + textoVez(g) : ''),
+    antes: pagable ? [casillaPagado(g, datos)] : [],
+    crearEditor,
+    volver: lista && (() => {
+      mensajeEditor = null;
+      abrirListaPanel(lista);
+    })
+  });
 }
 
 // Marcar o desmarcar como pagado, al momento y sin «Guardar cambios».
@@ -1574,8 +1608,8 @@ function casillaPagado(g, datos) {
 }
 
 // repintar = false cuando enseguida se va a pintar otra cosa (otro mes, otra pestaña).
-function cerrarEditorMes(repintar = true) {
-  editorMes = null;
+function cerrarEditor(repintar = true) {
+  mensajeEditor = null;
   cerrarPanel();
   if (repintar) repintarLoPendiente();
 }
@@ -1603,27 +1637,7 @@ function editorReglaMes(g, datos) {
   // Fases 23 y 24: en los mensuales que no son presupuesto (traen veces_normales), las veces y el importe solo de este mes.
   const soloMes = g.veces_normales != null ? { etiqueta: datos.etiqueta, linea: g } : null;
   const desdeMes = { etiqueta: datos.etiqueta, fecha: g.fecha_cargo || datos.mes_inicio };
-  return editorRegistro(regla, 'Recurrentes', destinoMes(), { desdeMes, soloMes });
-}
-
-// Dónde avisa y qué hace el editor al terminar, en «Mes»: los mensajes, dentro del editor (lo escrito no se borra); al
-// guardar o eliminar, se cierra y se pide el mes otra vez. Las reglas cambian también otros meses: la caché de la 8.4 se
-// vacía entera, y la lista de «Mis registros» se vuelve a pedir la próxima vez.
-function destinoMes() {
-  return {
-    estado(texto, esError = false) {
-      if (!editorMes) return;
-      editorMes.mensaje.textContent = texto;
-      editorMes.mensaje.classList.toggle('error', esError);
-      if (texto) editorMes.mensaje.scrollIntoView({ block: 'nearest' });
-    },
-    async hecho(x) {
-      cerrarEditorMes(false);
-      repintarMesPendiente = null;
-      notificar(x.desc, true);
-      await refrescarTodo();
-    }
-  };
+  return editorRegistro(regla, 'Recurrentes', { desdeMes, soloMes });
 }
 
 // "2026-11-12" + 3 → "2026-11-15" (días de calendario, sin zona horaria).
@@ -1942,10 +1956,11 @@ function tarjetaAhorro(m) {
   const quien = m.quien_visible !== undefined ? m.quien_visible : (m.quien ? (m.quien === 'yo' ? 'Tú' : 'Pareja') : '');
   if (quien) chips.push(crear('span', 'chip chip-acento', quien));
   if (m.programado) chips.push(crear('span', 'chip chip-programado', 'programado'));
-  // Los IDs se repiten entre las dos hojas (S001 en cada una): la tarjeta abierta se recuerda con su dueño delante.
-  const clave = m.de ? m.de + ':' + m.id : m.id;
-  const editor = m.tuyo === false ? () => editorAjeno(m) : () => editorAhorro(m);
-  return tarjetaLista(clave, m.concepto, m.tipo === 'retirada' ? -m.importe : m.importe, chips, editor, pintarAhorro);
+  return tarjetaLista(m.concepto, m.tipo === 'retirada' ? -m.importe : m.importe, chips, {
+    sub: [NOMBRES_AHORRO[m.tipo] || m.tipo, quien, fecha(m.fecha)].filter((x) => x).join(' · '),
+    crearEditor: () => (m.tuyo === false ? editorAjeno(m) : editorAhorro(m)),
+    conRegistros: false
+  });
 }
 
 // Fase 21: un movimiento que apuntó la otra persona se ve, pero solo lo cambia o lo borra ella desde su app.
@@ -1953,23 +1968,6 @@ function editorAjeno(m) {
   const editor = crear('div', 'editor');
   editor.append(crear('p', 'aviso', 'Lo apuntó ' + m.de_visible + ': solo lo puede cambiar o borrar desde su app.'));
   return editor;
-}
-
-// Guardar o eliminar un movimiento de ahorro: la respuesta trae los totales nuevos; los meses, se vuelven a pedir.
-async function accionAhorro(boton, espera, fn) {
-  boton.disabled = true;
-  estadoAhorro('estado-ahorro', espera);
-  try {
-    const r = await fn();
-    abierto = null;
-    estadoAhorro('estado-ahorro', '');
-    notificar(r.desc, true);
-    cacheMes.clear();
-    aplicarAhorro(r);
-  } catch (err) {
-    estadoAhorro('estado-ahorro', err.message, true);
-    boton.disabled = false;
-  }
 }
 
 /*
@@ -2011,7 +2009,7 @@ function editorAhorro(m) {
 
   const guardar = crear('button', 'btn-primario', 'Guardar cambios');
   guardar.type = 'button';
-  guardar.addEventListener('click', () => accionAhorro(guardar, 'Guardando…', async () => {
+  guardar.addEventListener('click', () => ejecutarEditor(guardar, 'Guardando…', async () => {
     const params = m.de ? { id: m.id, de: m.de } : { id: m.id };   // fase 21: de quién es (los IDs se repiten)
     const c = concepto.value.replace(/\s+/g, ' ').trim();
     if (!c) throw new Error('Escribe el concepto.');
@@ -2026,7 +2024,7 @@ function editorAhorro(m) {
   }));
   const eliminar = crear('button', 'btn-peligro', 'Eliminar');
   eliminar.type = 'button';
-  dosToques(eliminar, () => accionAhorro(eliminar, 'Eliminando…', () => api('borrar_ahorro', m.de ? { id: m.id, de: m.de } : { id: m.id })));
+  dosToques(eliminar, () => ejecutarEditor(eliminar, 'Eliminando…', () => api('borrar_ahorro', m.de ? { id: m.id, de: m.de } : { id: m.id })));
   editor.append(guardar, eliminar);
   return editor;
 }
@@ -2034,7 +2032,6 @@ function editorAhorro(m) {
 /* ---------- Mis registros ---------- */
 
 let registros = null; // "registros" ({ recurrentes, movimientos, categorias, hoy }) + los ingresos de "ingresos"
-let abierto = null;   // id del registro desplegado (solo uno a la vez)
 
 function estadoRegistros(mensaje, esError = false) {
   $('estado-registros').textContent = mensaje;
@@ -2082,14 +2079,17 @@ function tarjetaRegistro(r, hoja) {
   if (esRec && r.tipo === 'presupuesto') chips.push(crear('span', 'chip', 'Presupuesto'));
   if (esRec) chips.push(crear('span', 'chip', 'Desde ' + fecha(r.inicio)));
   if (esRec && r.fin) chips.push(crear('span', 'chip', 'Hasta ' + fecha(r.fin)));
-  return tarjetaLista(r.id, r.concepto, r.importe, chips, () => editorRegistro(r, hoja));
+  return tarjetaLista(r.concepto, r.importe, chips, {
+    sub: [esRec ? (r.tipo === 'presupuesto' ? 'Presupuesto' : 'Cargo fijo') : nombreDia(r.fecha), r.categoria].filter((x) => x).join(' · '),
+    crearEditor: () => editorRegistro(r, hoja)
+  });
 }
 
 // Ingreso (fase 9): se ve con su tipo y el mes al que va. Desde la 18.3 se edita (editorIngreso).
 function tarjetaIngreso(i) {
   const chips = [crear('span', 'chip', fecha(i.fecha)), crear('span', 'chip chip-prim', i.tipo),
     crear('span', 'chip chip-acento', partirEtiqueta(i.mes)[0])];
-  return tarjetaLista(i.id, i.concepto, i.importe, chips, () => editorIngreso(i));
+  return tarjetaLista(i.concepto, i.importe, chips, { sub: 'Ingreso de ' + partirEtiqueta(i.mes)[0], crearEditor: () => editorIngreso(i) });
 }
 
 // Un dato que no se edita en este registro: se ve como texto, no como campo.
@@ -2108,9 +2108,9 @@ function editorIngreso(i) {
   const editor = crear('div', 'editor');
   const eliminar = crear('button', 'btn-peligro', 'Eliminar');
   eliminar.type = 'button';
-  dosToques(eliminar, () => ejecutarRegistro(eliminar, 'Eliminando…', () => api('borrar_ingreso', { id: i.id })));
+  dosToques(eliminar, () => ejecutarEditor(eliminar, 'Eliminando…', () => api('borrar_ingreso', { id: i.id })));
   if (i.tipo === 'arrastre') {
-    editor.append(crear('p', 'aviso', 'El arrastre no se edita: se corrige con «Recalcular» en «Mes» (toca el Ingreso del mes).'), eliminar);
+    editor.append(crear('p', 'aviso', 'El arrastre no se edita: se corrige con «Recalcular» en «Inicio» (toca el Ingreso del mes).'), eliminar);
     return editor;
   }
   const esNomina = i.tipo === 'nómina';
@@ -2139,7 +2139,7 @@ function editorIngreso(i) {
 
   const guardar = crear('button', 'btn-primario', 'Guardar cambios');
   guardar.type = 'button';
-  guardar.addEventListener('click', () => ejecutarRegistro(guardar, 'Guardando…', async () => {
+  guardar.addEventListener('click', () => ejecutarEditor(guardar, 'Guardando…', async () => {
     const params = { id: i.id };
     const c = concepto.value.replace(/\s+/g, ' ').trim();
     if (!c) throw new Error('Escribe el concepto.');
@@ -2159,26 +2159,19 @@ function editorIngreso(i) {
   return editor;
 }
 
-// Tarjeta de una lista: la cabecera (concepto, importe y chips) despliega su editor. Solo una abierta a la vez.
-function tarjetaLista(id, concepto, importe, chips, crearEditor, repintar = pintarRegistros) {
-  const estaAbierto = abierto === id;
-  const tarjeta = crear('article', 'registro' + (estaAbierto ? ' abierto' : ''));
-
+// Tarjeta de una lista (concepto, importe y chips): al tocarla sube su editor en el panel.
+function tarjetaLista(concepto, importe, chips, editor) {
+  const tarjeta = crear('article', 'registro');
   const cabecera = crear('button', 'registro-cabecera');
   cabecera.type = 'button';
-  cabecera.setAttribute('aria-expanded', String(estaAbierto));
+  cabecera.setAttribute('aria-haspopup', 'dialog');
   const fila = crear('span', 'registro-fila');
   fila.append(crear('span', 'registro-concepto', concepto), crear('span', 'registro-importe', euros(importe)));
   const meta = crear('span', 'registro-meta');
   meta.append(...chips);
-
   cabecera.append(fila, meta);
-  cabecera.addEventListener('click', () => {
-    abierto = estaAbierto ? null : id;
-    repintar();
-  });
+  cabecera.addEventListener('click', () => abrirEditor({ titulo: concepto, ...editor }));
   tarjeta.append(cabecera);
-  if (estaAbierto) tarjeta.append(crearEditor());
   return tarjeta;
 }
 
@@ -2206,10 +2199,10 @@ function opcion(nombre, valor, titulo, ayuda, marcada) {
   return { label, radio };
 }
 
-// Panel de edición de un registro desplegado. destino: dónde avisa y qué hace al terminar («Mis registros» o «Mes»).
+// Editor de un gasto o de una regla, el mismo en «Registros», «Inicio» y «Mes».
 // opciones.desdeMes (fase 24, desde «Mes»): { etiqueta, fecha } — el cambio de importe, por el mes visto y sin fecha libre.
 // opciones.soloMes (fases 23 y 24): las veces y el importe solo de ese mes.
-function editorRegistro(r, hoja, destino = destinoRegistros, opciones = {}) {
+function editorRegistro(r, hoja, opciones = {}) {
   const esRec = hoja === 'Recurrentes';
   const editor = crear('div', 'editor');
 
@@ -2226,7 +2219,7 @@ function editorRegistro(r, hoja, destino = destinoRegistros, opciones = {}) {
     veces = document.createElement('select');
     opcionesVeces(veces, r.veces);
     editor.append(campo('Veces al mes', veces),
-      crear('small', 'ayuda-veces', 'El importe es el de cada vez: en «Mes», cada vez lleva su casilla.'));
+      crear('small', 'ayuda-veces', 'El importe es el de cada vez, y cada una lleva su casilla.'));
   }
 
   const importe = entrada('text', String(r.importe).replace('.', ','));
@@ -2284,12 +2277,12 @@ function editorRegistro(r, hoja, destino = destinoRegistros, opciones = {}) {
     esCambioPrecio = () => cambio.radio.checked;
   }
 
-  if (opciones.soloMes) editor.prepend(seccionSoloMes(r, opciones.soloMes, destino), crear('hr', 'separador'),
+  if (opciones.soloMes) editor.prepend(seccionSoloMes(r, opciones.soloMes), crear('hr', 'separador'),
     crear('p', 'editor-titulo', 'Todos los meses'));
 
   const guardar = crear('button', 'btn-primario', 'Guardar cambios');
   guardar.type = 'button';
-  guardar.addEventListener('click', () => ejecutarRegistro(guardar, 'Guardando…', async () => {
+  guardar.addEventListener('click', () => ejecutarEditor(guardar, 'Guardando…', async () => {
     const params = { hoja, id: r.id };
     const concepto = nombre.value.replace(/\s+/g, ' ').trim();
     if (!concepto) throw new Error('Escribe el nombre.');
@@ -2311,7 +2304,7 @@ function editorRegistro(r, hoja, destino = destinoRegistros, opciones = {}) {
     cacheMes.clear();   // el nombre, el importe, las veces o la fecha salen en «Mes»
     if (x.aviso) x.desc += ' · ' + x.aviso;   // un arrastre que puede haber cambiado (fase 22)
     return x;
-  }, destino));
+  }));
   editor.append(guardar);
 
   const acciones = crear('div', 'fila');
@@ -2320,17 +2313,17 @@ function editorRegistro(r, hoja, destino = destinoRegistros, opciones = {}) {
     editor.append(campo('Fecha de baja', fechaBaja));
     const baja = crear('button', 'btn-borde', 'Dar de baja');
     baja.type = 'button';
-    dosToques(baja, () => ejecutarRegistro(baja, 'Dando de baja…',
-      () => api('baja', { id: r.id, fecha_fin: fechaBaja.value }), destino));
+    dosToques(baja, () => ejecutarEditor(baja, 'Dando de baja…',
+      () => api('baja', { id: r.id, fecha_fin: fechaBaja.value })));
     acciones.append(baja);
   }
   const eliminar = crear('button', 'btn-peligro', 'Eliminar');
   eliminar.type = 'button';
-  dosToques(eliminar, () => ejecutarRegistro(eliminar, 'Eliminando…', async () => {
+  dosToques(eliminar, () => ejecutarEditor(eliminar, 'Eliminando…', async () => {
     const x = await api('eliminar', { hoja, id: r.id });
     if (x.aviso) x.desc += ' · ' + x.aviso;   // fase 22
     return x;
-  }, destino));
+  }));
   acciones.append(eliminar);
   editor.append(acciones);
   return editor;
@@ -2342,7 +2335,7 @@ function editorRegistro(r, hoja, destino = destinoRegistros, opciones = {}) {
  * con guardar_registro (excepcion_mes: se mandan las dos cosas y el servidor quita lo que vuelva a ser lo habitual), con su
  * Deshacer; las marcas de pagado que sobran ese mes se borran.
  */
-function seccionSoloMes(r, { etiqueta, linea }, destino) {
+function seccionSoloMes(r, { etiqueta, linea }) {
   const caja = crear('div', 'solo-mes');
   const habituales = linea.veces_normales;
   const ahora = linea.excepcion != null ? linea.excepcion : habituales;
@@ -2368,20 +2361,20 @@ function seccionSoloMes(r, { etiqueta, linea }, destino) {
   const botones = crear('div', 'fila');
   const guardarMes = crear('button', 'btn-suave', 'Guardar este mes');
   guardarMes.type = 'button';
-  guardarMes.addEventListener('click', () => ejecutarRegistro(guardarMes, 'Guardando…', () => {
+  guardarMes.addEventListener('click', () => ejecutarEditor(guardarMes, 'Guardando…', () => {
     const n = Number(veces.value);
     const nuevo = Math.round(Number(importe.value.replace(',', '.')) * 100) / 100;
     if (n > 0 && !(nuevo > 0)) throw new Error('Escribe un importe válido.');
     if (n === ahora && (n === 0 || nuevo === importeAhora)) throw new Error('Este mes ya va así.');
     if (n === habituales && (n === 0 || nuevo === normal) && !conExcepcion) throw new Error('Eso es lo habitual: no hay nada que cambiar.');
     return guardarVecesMes(r.id, n === 0 ? { etiqueta, veces: 0 } : { etiqueta, veces: n, importe: nuevo });
-  }, destino));
+  }));
   botones.append(guardarMes);
   if (conExcepcion) {
     const habitual = crear('button', 'btn-borde', 'Volver a lo habitual');
     habitual.type = 'button';
-    habitual.addEventListener('click', () => ejecutarRegistro(habitual, 'Guardando…',
-      () => guardarVecesMes(r.id, { etiqueta, habitual: true }), destino));
+    habitual.addEventListener('click', () => ejecutarEditor(habitual, 'Guardando…',
+      () => guardarVecesMes(r.id, { etiqueta, habitual: true })));
     botones.append(habitual);
   }
   caja.append(botones);
@@ -2416,33 +2409,9 @@ function dosToques(boton, accion) {
   });
 }
 
-// Fase 22: el mismo editor sirve en «Mis registros» y en «Mes»; el destino dice dónde avisa y qué hace al terminar.
-const destinoRegistros = {
-  estado: estadoRegistros,
-  async hecho(r) {
-    abierto = null;
-    notificar(r.desc, true);
-    await cargarRegistros();
-  }
-};
-
-async function ejecutarRegistro(btn, mensajeEspera, fn, destino = destinoRegistros) {
-  btn.disabled = true;
-  destino.estado(mensajeEspera);
-  try {
-    const r = await fn();
-    destino.estado('');
-    await destino.hecho(r);
-  } catch (err) {
-    destino.estado(err.message, true);
-    btn.disabled = false;
-  }
-}
-
 /* ---------- Por revisar: los gastos que llegan del banco (fase 28) ---------- */
 
 let bandeja = null;           // respuesta de "banco"
-let movimientoAbierto = null; // id del movimiento con el editor desplegado (solo uno a la vez)
 let peticionBandeja = 0;      // si llegan respuestas desordenadas, solo vale la última
 let tokenSinBanco = null;     // la persona de este token no tiene banco: no se vuelve a preguntar mientras la app siga abierta
 const DIAS_AVISO_PERMISO = 14;
@@ -2460,8 +2429,6 @@ async function cargarBandeja() {
   if (mia !== peticionBandeja || leer(CLAVE_TOKEN) !== token) return;
   if (!r.conectado) tokenSinBanco = token;
   bandeja = r;
-  // Si se está escribiendo en un movimiento que sigue pendiente, no se repinta: se perdería lo escrito.
-  if (movimientoAbierto && document.getElementById('editor-banco') && r.pendientes && r.pendientes.some((m) => m.id === movimientoAbierto)) return;
   pintarBandeja();
 }
 
@@ -2515,31 +2482,31 @@ function tarjetaMovimiento(m) {
     : p.que === 'apuntado' ? ['Ya lo tenía', { que: 'apuntado', enlace: p.enlace }]
       : p.que === 'ignorar' ? ['Ignorar', { que: 'ignorar' }]
         : ['Guardar', { que: 'gasto', concepto: m.concepto, categoria: m.categoria }];
-  const abierta = movimientoAbierto === m.id;
   const botones = crear('div', 'fila');
-  if (!abierta && (p.que || m.categoria)) {   // sin propuesta no hay nada que aceptar: se elige
+  const hayPropuesta = !!(p.que || m.categoria);   // sin propuesta no hay nada que aceptar: se elige
+  if (hayPropuesta) {
     const aceptar = crear('button', 'btn-suave', texto);
     aceptar.type = 'button';
     aceptar.addEventListener('click', () => resolverMovimiento(m, params, aceptar, mensaje));
     botones.append(aceptar);
   }
-  const otra = crear('button', 'btn-borde', abierta ? 'Cerrar' : p.que || m.categoria ? 'Cambiar' : 'Elegir qué es');
+  const otra = crear('button', 'btn-borde', hayPropuesta ? 'Cambiar' : 'Elegir qué es');
   otra.type = 'button';
-  otra.setAttribute('aria-expanded', String(abierta));
-  otra.addEventListener('click', () => {
-    movimientoAbierto = abierta ? null : m.id;
-    pintarBandeja();
-  });
+  otra.setAttribute('aria-haspopup', 'dialog');
+  otra.addEventListener('click', () => abrirEditor({
+    titulo: m.texto,
+    sub: nombreDia(m.fecha) + ' · ' + euros(m.importe),
+    crearEditor: () => editorMovimiento(m, mensajeEditor),
+    conRegistros: false
+  }));
   botones.append(otra);
   caja.append(botones);
-  if (abierta) caja.append(editorMovimiento(m, mensaje));
   caja.append(mensaje);
   return caja;
 }
 
 function editorMovimiento(m, mensaje) {
   const editor = crear('div', 'editor');
-  editor.id = 'editor-banco';
   const concepto = entrada('text', m.concepto);
   concepto.maxLength = 60;
   const categoria = document.createElement('select');
@@ -2583,7 +2550,7 @@ async function elegirCargo(m, boton, mensaje) {
       const c = cargos[lista.value];
       nota.textContent = c.importe === m.importe ? 'Se marcará como pagado.'
         : c.ajusta ? 'Se marcará como pagado y, solo en ' + c.mes + ', costará ' + euros(m.importe) + '.'
-          : 'Se marcará como pagado. Su importe seguirá siendo ' + euros(c.importe) + ': cámbialo en «Mes» si hace falta.';
+          : 'Se marcará como pagado. Su importe seguirá siendo ' + euros(c.importe) + ': cámbialo en «Inicio» si hace falta.';
     };
     lista.addEventListener('change', explicar);
     explicar();
@@ -2627,12 +2594,10 @@ async function resolverMovimiento(m, params, boton, mensaje) {
     // Desaparece ya; la lista entera (otro cargo puede haber quedado cubierto) llega con cargarBandeja.
     bandeja.pendientes = bandeja.pendientes.filter((x) => x.id !== m.id);
     bandeja.resueltos = bandeja.resueltos.filter((x) => x.id !== m.id);
-    if (movimientoAbierto === m.id) movimientoAbierto = null;
+    cerrarEditor(false);
     pintarBandeja();
-    cacheMes.clear();
-    registros = null;
     notificar('✓ ' + r.desc + (r.aviso ? ' · ' + r.aviso : ''), true);
-    cargarVista();
+    refrescarTodo();
   } catch (err) {
     avisarEn(mensaje, err.message, true);
     boton.disabled = false;
@@ -2684,7 +2649,7 @@ $('deshacer').addEventListener('click', async (e) => {
   try {
     const r = await api('deshacer');
     notificar('↩︎ Deshecho: ' + r.desc, false);
-    cerrarEditorMes(false);   // fase 22: sus datos ya no valen
+    cerrarEditor(false);   // fase 22: sus datos ya no valen
     repintarMesPendiente = null;
     await refrescarTodo();   // lo deshecho puede ser de cualquier mes: un cargo del banco, una aportación…
   } catch (err) {
@@ -2756,7 +2721,7 @@ $('mover-depositos').addEventListener('click', () => {
 $('mover-listo').addEventListener('click', terminarMudanza);
 $('mover-restablecer').addEventListener('click', () => restablecerOrden(depositosPorDefecto()));
 
-prepararPanel($('panel'), $('panel-agarre'), cerrarEditorMes);
+prepararPanel($('panel'), $('panel-agarre'), cerrarEditor);
 $('panel-volver').addEventListener('click', () => volverPanel && volverPanel());
 
 // Fase 30: dictar y añadir, en el botón central.

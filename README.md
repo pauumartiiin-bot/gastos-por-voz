@@ -367,6 +367,7 @@ acabaría en «Nora»; por eso la frase solo nombra la categoría elegida.
 | Flechas con *debounce* y título que cambia al instante | Bloquear las flechas mientras carga | Con el bloqueo, tres toques rápidos solo avanzaban un mes (lo detecté probando en el iPhone) |
 | Descripción obligatoria al crear una categoría | Solo el nombre | Haiku la usa para clasificar los dictados |
 | Pagos en una pestaña propia, con clave mes + ID | Una columna en los cargos, o la fecha como clave | No toca las fórmulas y resuelve los cargos semanales, que no tienen fecha |
+| Todo se edita en el mismo panel, que sube desde abajo | Desplegar el editor dentro de cada lista, como al principio | La lista no se mueve mientras escribes, y hay un solo camino que probar en vez de tres |
 | Dos pantallas: «Inicio» (cómo voy) y «Mes» (qué pasó y cuándo) | Una sola con todo, que es lo que tuve primero | Cada pantalla contesta una pregunta |
 | El calendario va del 1 al 31 y marca el día en que empieza el mes de nómina | Un calendario de nómina a nómina | Un calendario que empieza el 26 no se reconoce. A cambio, sus sumas no siempre son las de «Inicio» |
 | Al mover depósitos, el temblor en CSS y los muelles en código solo para los que se apartan | Todo en código, que es lo que tuve primero | En el simulador iba a 60 fotogramas por segundo y en el iPhone, a tirones. Con el reparto, la mitad de trabajo por fotograma |
