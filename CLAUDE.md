@@ -117,10 +117,11 @@ Reglas:
 
 ## Estructura del repo
 ```
-index.html              página: token, crear (dictar → vista previa → guardar / corregir / deshacer, y nuevo gasto, ingreso o categoría), mes, ahorro, mis registros, ajustes
+index.html              página: token, inicio, mes (calendario), ahorro, registros y ajustes; y dos paneles: añadir (dictar → vista previa → guardar / corregir, y nuevo gasto, ingreso o categoría) y el de los gastos y su editor
 styles.css              estilos; colores como variables CSS para tema claro y oscuro
 tema.js                 elige el tema antes de pintar (aparte por la CSP)
-depositos.js            depósitos de «Mes» (fase 29): icono y tono, orden (`gastos_orden_depositos`) y movimiento; se carga antes que app.js
+depositos.js            depósitos de «Inicio» (fases 29 y 30): icono y tono, orden (`gastos_orden_depositos`) y movimiento, en dos grupos; se carga antes que app.js
+calendario.js           «Mes» (fase 30): el calendario; usa la caché y las líneas de app.js
 app.js                  lógica del cliente (tema, vistas, detección de silencio, llamadas a la API)
 config.js               URL del endpoint de Apps Script (no secreta)
 manifest.webmanifest    para instalarla como app (display: standalone)
@@ -153,13 +154,16 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
 ```
 
 ## Diseño (fase 6.3)
-- **Depósitos en «Mes» (fase 29).** Cada categoría y el ahorro son depósitos; el nivel del agua es un dato. `anchosDepositos` es la
-  única regla de la rejilla (la usan el pintado y el arrastre). Mientras se mueven o se edita, la lista no se repinta
-  (`repintarMesPendiente`). El arrastre: el temblor es CSS, el que se lleva va en `position: fixed` y los mensajes de carga no
-  ocupan sitio (moverían la página). Los editores de «Mes» van en el panel `#panel` (`abrirPanel`).
+- **Inicio y Mes (fase 30).** «Inicio» (`vista-inicio`, lo que hasta la 29 era «Mes»: sus ids siguen siendo `mes-…`) dice cómo voy; «Mes»
+  (`vista-calendario`), qué pasó y cuándo. Dictar y añadir, en el panel `#anadir` del botón central. Tras cualquier cambio, `refrescarTodo()`.
+- **Depósitos en «Inicio» (fase 29).** Cada categoría y el ahorro son depósitos; el nivel del agua es un dato. `anchosDepositos` es la
+  única regla de la rejilla. Con presupuesto (y el ahorro), fijos; el resto, en la fila que se desliza. Mientras se mueven, no se
+  repintan (`repintarMesPendiente`). El arrastre: el temblor es CSS, el que se lleva va en `position: fixed` y los mensajes de carga no
+  ocupan sitio (moverían la página). Los gastos y sus editores van en el panel `#panel` (`abrirPanel`,
+  `abrirListaPanel`).
 - **Diseño «agua y cristal» (fase 25).** Lo que flota es de cristal (panel de cifras, primera tarjeta, barra y avisos) y lo que
-  se pulsa tiene relieve. El agua de la cabecera es un dato (`nivelar()` en `app.js`): en «Mes», restante / ingreso (en negativo,
-  sin agua); en «Ahorro», el progreso del objetivo (sin objetivo, un nivel fijo); en «Crear», fijo.
+  se pulsa tiene relieve. El agua de la cabecera es un dato (`nivelar()` en `app.js`): en «Inicio», restante / ingreso (en negativo,
+  sin agua); en «Ahorro», el progreso del objetivo (sin objetivo, un nivel fijo).
 - Solo se desenfoca (`backdrop-filter`) lo que pasa por encima de algo: hacerlo en todas las tarjetas frena el móvil y no se nota.
 - Al cambiar un color, comprobar el contraste (4,5 o más) sobre el agua, sobre el panel y sobre las tarjetas, en claro y en oscuro.
 - Paleta "Lavanda y ciruela". Claro («Lavanda clara», fase 29): fondo `#F6F3FC`, principal `#6650B0`, acento `#A8436A`,
@@ -176,11 +180,11 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
 - Modo pruebas (interruptor en Ajustes, `gastos_pruebas`): muestra modelo, vocabulario,
   tiempos y prob. sin voz. Fuera de él el cliente no envía `modelo` ni `vocabulario` (valores del servidor).
   Se mantiene tras la 6.4 para seguir midiendo en uso real.
-- Deshacer: una sola notificación flotante sobre la barra, común a Crear, Mes y Mis registros (el servidor solo
+- Deshacer: una sola notificación flotante sobre la barra, común a todas las vistas (el servidor solo
   deshace la última acción). Se oculta a los 8 s (`MS_NOTIFICACION`) o al deslizarla hacia abajo (fase 18.1).
 
 ## Estado actual
-Versión 2.23.1 (fase 29, depósitos en «Mes»), hecha. La 2.22 (fase 28, «Por revisar») sigue en pruebas. Falta probar el micrófono en el iPhone con la política de contenido.
+Versión 2.24 (fase 30, Inicio y calendario), en pruebas en el iPhone. La 2.22 (fase 28, «Por revisar») sigue en pruebas. Falta probar el micrófono en el iPhone con la política de contenido.
 Falta también la fase 28 con el banco real, y medir cuánto tarda en salir una compra (fase 27).
 Las decisiones y las pruebas de cada fase están en `docs/HISTORIAL.md`: cuando aquí pone «Fase N», es allí. Antes de cambiar
 una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la versión y lo pendiente.
@@ -188,7 +192,7 @@ una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la ver
 ## Forma de trabajar
 - Antes de escribir código, presentar un plan breve y esperar confirmación.
 - Commits pequeños con mensajes en español que digan qué y por qué.
-- Cada cambio en `app.js`, `depositos.js`, `config.js`, `tema.js` o `styles.css` sube su `?v=` en `index.html` (evita la caché de iOS).
+- Cada cambio en `app.js`, `calendario.js`, `depositos.js`, `config.js`, `tema.js` o `styles.css` sube su `?v=` en `index.html` (evita la caché de iOS).
 - Al terminar una tarea, explicar qué se ha hecho y cómo probarlo.
 - Si el cambio toca la interfaz (GitHub Pages sirve `main`), abrir y fusionar el PR **antes** de pasar las pruebas
   del iPhone, y decirlo al principio del mensaje: «Ya está en `main`, puedes probar en el iPhone».

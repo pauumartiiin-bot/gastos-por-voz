@@ -35,28 +35,40 @@ function mostrar(id, visible) {
   $(id).classList.toggle('oculto', !visible);
 }
 
+// Fase 30: «Inicio» es la portada (cómo voy) y «Mes», el calendario (qué pasó y cuándo). Dictar y añadir están en el botón central.
+const VISTAS = ['inicio', 'calendario', 'ahorro', 'registros'];
+let vistaActual = null;
+
 function irA(vista) {
-  vistaConAgua(vista !== 'registros');
-  cerrarEditorMes(false);   // fase 22: el editor abierto en «Mes» no sobrevive a un cambio de pestaña
+  cerrarEditorMes(false);   // fase 22: el editor abierto no sobrevive a un cambio de pestaña
   cortarMudanza();          // ni los depósitos a medio mover (fase 29)
   cerrarPanel();
-  mostrar('vista-dictar', vista === 'dictar');
-  mostrar('vista-mes', vista === 'mes');
-  mostrar('vista-ahorro', vista === 'ahorro');
-  mostrar('vista-registros', vista === 'registros');
-  // Siempre datos frescos: la hoja puede haber cambiado. «Mes» vuelve al mes que estabas mirando
-  // (memoria solo mientras la app sigue abierta; al abrirla, el mes por defecto).
-  if (vista === 'dictar') cargarBandeja();
-  if (vista === 'mes') {
-    cargarMes(mesDestino);
-    pedirAhorroMes();   // el depósito del ahorro (fase 29)
-  }
-  if (vista === 'ahorro') cargarAhorro();
-  if (vista === 'registros') cargarRegistros();
-  document.querySelectorAll('.barra button').forEach((b) => {
+  vistaActual = vista;
+  vistaConAgua(vista === 'inicio' || vista === 'ahorro');
+  VISTAS.forEach((v) => mostrar('vista-' + v, v === vista));
+  window.scrollTo(0, 0);
+  document.querySelectorAll('.barra [data-vista]').forEach((b) => {
     if (b.dataset.vista === vista) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   });
+  cargarVista();
+}
+
+// Siempre datos frescos: la hoja puede haber cambiado. «Inicio» vuelve al mes que estabas mirando (memoria solo mientras la app
+// sigue abierta; al abrirla, el mes por defecto).
+function cargarVista() {
+  if (vistaActual === 'inicio') return Promise.all([cargarMes(mesDestino), pedirAhorroMes(), cargarBandeja()]);
+  if (vistaActual === 'calendario') return cargarCalendario();
+  if (vistaActual === 'ahorro') return cargarAhorro();
+  if (vistaActual === 'registros') return Promise.all([cargarRegistros(), cargarBandeja()]);
+  return Promise.resolve();
+}
+
+// Tras un cambio que puede afectar a cualquier mes: nada de lo guardado vale.
+function refrescarTodo() {
+  cacheMes.clear();
+  if (vistaActual !== 'registros') registros = null;   // ahí se están viendo: se cambian al llegar
+  return cargarVista();
 }
 
 // Sin token solo se ve la pantalla para introducirlo.
@@ -64,14 +76,11 @@ function pantallaInicial() {
   const hayToken = !!leer(CLAVE_TOKEN);
   mostrar('vista-token', !hayToken);
   mostrar('barra', hayToken);
-  if (hayToken) irA('dictar');
-  else {
-    vistaConAgua(false);
-    mostrar('vista-dictar', false);
-    mostrar('vista-mes', false);
-    mostrar('vista-ahorro', false);
-    mostrar('vista-registros', false);
-  }
+  if (hayToken) return irA('inicio');
+  vistaActual = null;
+  vistaConAgua(false);
+  VISTAS.forEach((v) => mostrar('vista-' + v, false));
+  cerrarAnadir();
 }
 
 /* ---------- Tema ---------- */
@@ -335,11 +344,14 @@ async function empezar() {
     return;
   }
 
+  if (!$('anadir').open) return stream.getTracks().forEach((t) => t.stop());   // se cerró el panel mientras pedía permiso
   trozos = [];
+  cancelada = false;
   grabador = new MediaRecorder(stream, { mimeType: mime });
   grabador.ondataavailable = (e) => { if (e.data.size > 0) trozos.push(e.data); };
   grabador.onstop = () => {
     stream.getTracks().forEach((t) => t.stop()); // libera el micrófono
+    if (cancelada) return;
     const blob = new Blob(trozos, { type: mime });
     if (!blob.size) estado('No se ha grabado nada. Inténtalo de nuevo.', true);
     else dictar(blob); // si solo hay silencio, lo rechaza el filtro del servidor
@@ -353,6 +365,34 @@ async function empezar() {
 function parar() {
   botonGrabando(false);
   grabador.stop();
+}
+
+/* ---------- Panel «Añadir» (fase 30) ---------- */
+
+let cancelada = false;   // la grabación se corta sin enviar: se cerró el panel
+
+function abrirAnadir() {
+  if (!$('anadir').open) $('anadir').showModal();
+  $('anadir').scrollTop = 0;
+  $('anadir-titulo').focus({ preventScroll: true });
+  if (!ultima && !boton.disabled) estado('Toca y di tu gasto');
+}
+
+function cerrarAnadir() {
+  if ($('anadir').open) $('anadir').close();
+}
+
+function alCerrarAnadir() {
+  if (!grabador || grabador.state !== 'recording') return;
+  cancelada = true;
+  parar();
+}
+
+// Lo que se acaba de añadir ya se ve: se cierra el panel, se avisa con su Deshacer y se piden los datos otra vez.
+function trasAnadir(texto) {
+  cerrarAnadir();
+  notificar(texto, true);
+  refrescarTodo();
 }
 
 // Blob → base64 sin el prefijo "data:...;base64,".
@@ -395,9 +435,11 @@ async function dictar(blob) {
     // Si el modelo tiene preguntas, la próxima grabación será la respuesta.
     corrigiendo = v.preguntas && v.preguntas.length > 0;
     estado(corrigiendo ? 'Responde grabando: ' + v.preguntas[0] : 'Revisa y guarda.');
+    if (!$('anadir').open && !$('panel').open) abrirAnadir();   // se cerró mientras se interpretaba: la propuesta no se pierde
   } catch (err) {
     pintarTiempos(err.datos || {}, inicio); // en el silencio llegan prob_sin_voz y ms_servidor con el error
     estado(err.message, true);
+    if (!$('anadir').open) notificar(err.message, false, true);
   } finally {
     boton.disabled = false;
     boton.removeAttribute('aria-busy');
@@ -540,7 +582,7 @@ async function crearCategoria(e) {
     const r = await api('categoria', { nombre, descripcion });
     $('form-categoria').reset();
     $('nueva-categoria').open = false;
-    notificar('✓ ' + r.desc + ' · ' + textoHuecos(r.huecos_libres), true);
+    trasAnadir('✓ ' + r.desc + ' · ' + textoHuecos(r.huecos_libres));
   } catch (err) {
     estadoCategoria(err.message, true); // lo escrito se conserva para corregirlo
   } finally {
@@ -670,13 +712,13 @@ async function guardarGasto(e) {
         await api('pagar', { etiqueta: mes.etiqueta, id: r.id, pagado: false });
         texto += ' · pendiente de pagar';
       } catch (err) {
-        texto += ' · no se ha podido dejar pendiente: desmárcalo en «Mes»';
+        texto += ' · no se ha podido dejar pendiente: desmárcalo en «Inicio»';
       }
     }
     $('form-gasto').reset();
     actualizarGasto();
     $('nuevo-gasto').open = false;
-    notificar(texto, true);
+    trasAnadir(texto);
   } catch (err) {
     estadoGasto(err.message, true); // lo escrito se conserva para corregirlo
   } finally {
@@ -783,7 +825,7 @@ async function apuntarIngreso(e) {
     // Fase 15: al apuntar la nómina, el restante del mes anterior pasa a este (o el motivo de que no).
     const arrastre = r.arrastre ? ' · ' + conSigno(r.arrastre.importe) + ' del ' + r.arrastre.concepto.toLowerCase()
       : r.motivo_arrastre ? ' · sin arrastre: ' + r.motivo_arrastre : '';
-    notificar('✓ ' + r.desc + arrastre, true);
+    trasAnadir('✓ ' + r.desc + arrastre);
   } catch (err) {
     estadoIngreso(err.message, true); // lo escrito se conserva para corregirlo
   } finally {
@@ -815,23 +857,29 @@ function estadoMes(mensaje, esError = false) {
   $('estado-mes').classList.toggle('error', esError);
 }
 
-// Sin etiqueta, el servidor devuelve el mes por defecto. Si el mes ya está en la caché, se ve al instante.
+// Pide un mes y lo guarda en la caché. Si mientras tanto se marcó una casilla de ese mes, la respuesta puede no traerla: manda la
+// caché (vieja). Sin etiqueta, el servidor devuelve el mes por defecto.
+async function pedirMes(etiqueta) {
+  const cambios = etiqueta ? pagosDe(etiqueta).cambios : 0;
+  const r = await api('mes', etiqueta ? { etiqueta } : {});
+  const pagos = pagosDe(r.etiqueta);
+  const vieja = !!etiqueta && cacheMes.has(r.etiqueta) && (pagos.cambios !== cambios || pagos.enVuelo > 0);
+  if (!vieja) cacheMes.set(r.etiqueta, r);
+  return { datos: cacheMes.get(r.etiqueta), vieja };
+}
+
+// Si el mes ya está en la caché, se ve al instante.
 async function cargarMes(etiqueta) {
   clearTimeout(esperaMes);
   const n = ++peticionMes;
   const guardado = etiqueta ? cacheMes.get(etiqueta) : null;
   if (guardado) mostrarGuardado(guardado);
   else atenuarMes(true);
-  const cambios = etiqueta ? pagosDe(etiqueta).cambios : 0;
   try {
-    const r = await api('mes', etiqueta ? { etiqueta } : {});
-    // Si mientras tanto se marcó una casilla de ese mes, la respuesta puede no traerla: manda la caché.
-    const pagos = pagosDe(r.etiqueta);
-    const vieja = !!etiqueta && cacheMes.has(r.etiqueta) && (pagos.cambios !== cambios || pagos.enVuelo > 0);
-    if (!vieja) cacheMes.set(r.etiqueta, r);
+    const { datos, vieja } = await pedirMes(etiqueta);
     if (n !== peticionMes) return;
-    mesDatos = cacheMes.get(r.etiqueta);
-    mesDestino = r.etiqueta;
+    mesDatos = datos;
+    mesDestino = datos.etiqueta;
     estadoMes('');
     pintarMes(vieja ? 'caché' : 'servidor');
   } catch (err) {
@@ -853,7 +901,6 @@ async function cargarMes(etiqueta) {
 function irAMes(etiqueta) {
   cerrarEditorMes(false);
   cortarMudanza();
-  depositoAbierto = null;
   peticionMes++; // la respuesta que esté en camino ya no es la del mes que quieres ver
   mesDestino = etiqueta;
   const guardado = cacheMes.get(etiqueta);
@@ -898,7 +945,7 @@ function atenuarMes(activo) {
   if (activo) estadoMes('Cargando…');
   $('mes-restante').classList.toggle('cargando', activo);
   $('mes-cifras').classList.toggle('cargando', activo);
-  $('mes-categorias').classList.toggle('cargando', activo);
+  $('zona-depositos').classList.toggle('cargando', activo);
 }
 
 function pintarTituloMes(etiqueta) {
@@ -920,7 +967,7 @@ function fechaCorta(iso) {
 }
 
 function pintarMes(origen) {
-  $('vista-mes').classList.remove('sin-datos');   // fuera las siluetas de la primera carga
+  $('vista-inicio').classList.remove('sin-datos');   // fuera las siluetas de la primera carga
   const r = mesDatos;
   const c = r.cabecera;
   pintarTituloMes(r.etiqueta);
@@ -940,11 +987,10 @@ function pintarMes(origen) {
   nivelar('marea-mes', c.ingreso > 0 ? c.restante / c.ingreso : 0);   // la parte del ingreso que queda
   pintarReparto(r);
 
-  // Fase 22: con un editor abierto en este mes (o moviendo los depósitos, fase 29), la lista no se repinta: se perdería lo que
-  // escribes o el que llevas en el dedo. Se repinta al terminar. Las cifras sí se actualizan.
-  if (editorMes && editorMes.etiqueta !== r.etiqueta) cerrarEditorMes(false);
-  if (editorMes || depositosMoviendose()) repintarMesPendiente = origen;
+  // Moviendo los depósitos (fase 29) no se repintan: se perdería el que llevas en el dedo. Se repintan al terminar.
+  if (depositosMoviendose()) repintarMesPendiente = origen;
   else pintarDepositos();
+  repintarListaPanel();
 
   $('mes-pruebas').textContent = (origen === 'caché' ? 'desde caché' : 'del servidor') + ' · ' + r.ms + ' ms · cuadra ' +
     (r.cuadra ? '✅' : '❌');
@@ -1132,9 +1178,9 @@ function textoVez(g) {
 
 /* ---------- Depósitos (fase 29) ---------- */
 
-// Cada categoría es un depósito: el agua es lo ya gastado de lo previsto. Se abre al tocarlo, con sus gastos por días. El del
-// ahorro está siempre. El icono, el orden y el movimiento están en depositos.js.
-let depositoAbierto = null;   // nombre de la categoría abierta (solo una a la vez)
+// Cada categoría es un depósito: el agua es lo ya gastado de lo previsto. Al tocarlo sube el panel con sus gastos por días. Fase 30: el
+// ahorro (siempre) y las categorías con presupuesto van fijos; el resto son frascos en una fila que se desliza. El icono, el orden y
+// el movimiento están en depositos.js.
 const AGUA_ATRAS = 'M0 14C70 0 130 0 200 14S330 28 400 14V400H0Z';
 const AGUA_DELANTE = 'M0 10C60 22 140 22 200 10S340-2 400 10V400H0Z';
 const NIVEL_LLENO = 61;       // % de la altura con todo gastado: el agua no llega a tapar el nombre. Si te pasas, se desborda.
@@ -1146,22 +1192,25 @@ function depositosPorDefecto() {
 }
 
 function pintarDepositos() {
-  const caja = $('mes-categorias');
-  const foco = caja.contains(document.activeElement) ? document.activeElement.closest('.deposito') : null;
+  const zona = $('zona-depositos');
+  const foco = zona.contains(document.activeElement) ? document.activeElement.closest('.deposito') : null;
   const items = ordenarDepositos(depositosPorDefecto()).map((id) => {
     const k = mesDatos.categorias.find((x) => x.nombre === id);
-    return { id, k, ancho: !k || k.presupuesto > 0 };
+    return { id, k, fijo: !k || k.presupuesto > 0 };
   });
-  const enteros = anchosDepositos(items.map((x) => ({ ancho: x.ancho || x.id === depositoAbierto })));
-  caja.replaceChildren(...items.map((x, i) => {
+  $('depositos-fijos').replaceChildren(...items.filter((x) => x.fijo).map((x) => {
     const d = x.k ? depositoCategoria(x.k) : depositoAhorro();
-    d.dataset.ancho = x.ancho ? 'si' : 'no';   // ancho de por sí: siempre ocupa la fila
-    d.classList.toggle('entero', enteros[i]);
+    d.dataset.ancho = 'si';
+    d.classList.add('entero');
     return d;
   }));
-  if (!mesDatos.categorias.length) caja.append(crear('p', 'vacio', 'Este mes no tiene gastos previstos.'));
+  const fila = items.filter((x) => !x.fijo).map((x) => x.k);
+  $('depositos-fila').replaceChildren(...fila.map(depositoCategoria));
+  mostrar('titulo-fila', fila.length > 0);
+  $('suma-fila').textContent = euros(Math.round(fila.reduce((s, k) => s + k.total, 0) * 100) / 100);
+  if (!mesDatos.categorias.length) $('depositos-fijos').append(crear('p', 'vacio', 'Este mes no tiene gastos previstos.'));
   if (foco) {
-    const nuevo = caja.querySelector('.deposito[data-deposito="' + CSS.escape(foco.dataset.deposito) + '"] .deposito-boton');
+    const nuevo = zona.querySelector('.deposito[data-deposito="' + CSS.escape(foco.dataset.deposito) + '"] .deposito-boton');
     if (nuevo) nuevo.focus({ preventScroll: true });
   }
 }
@@ -1175,6 +1224,7 @@ function deposito(id, nombre, icono, cifra, nota, nivel) {
   const cuerpo = crear('div', 'deposito-cuerpo');
   const boton = crear('button', 'deposito-boton');
   boton.type = 'button';
+  boton.setAttribute('aria-haspopup', 'dialog');
   boton.append(cabezaDeposito(nombre, icono), pieDeposito(cifra, nota));
   cuerpo.append(aguaDeposito(nivel), boton);
   d.append(cuerpo);
@@ -1202,14 +1252,18 @@ function pieDeposito(cifra, nota) {
   return pie;
 }
 
-function depositoCategoria(k) {
+function sumaImportes(l) {
+  return Math.round(l.reduce((s, x) => s + x.importe, 0) * 100) / 100;
+}
+
+// Lo que enseña el depósito de una categoría: { gastado, notas, nivel, pasado }.
+function resumenCategoria(k) {
   const lineas = [...k.reglas.filter((g) => g.tipo !== 'presupuesto' && !g.sin_cargo), ...k.movimientos];
-  const suma = (l) => Math.round(l.reduce((s, x) => s + x.importe, 0) * 100) / 100;
+  const suma = sumaImportes;
   const gastado = suma(lineas);
   const porPagar = lineas.filter((x) => !x.pagado).length;
   const conTope = k.presupuesto > 0;
   const pasado = conTope && k.puntuales > k.presupuesto;
-  const abierto = depositoAbierto === k.nombre;
 
   const notas = [];
   if (pasado) notas.push('Te has pasado ' + euros(Math.round((k.puntuales - k.presupuesto) * 100) / 100));
@@ -1219,26 +1273,36 @@ function depositoCategoria(k) {
 
   // Con presupuesto, lo gastado de lo previsto; sin él, lo pagado de lo que hay.
   const parte = conTope ? gastado / k.total : gastado > 0 ? suma(lineas.filter((x) => x.pagado)) / gastado : 0;
+  return { gastado, nota: notas.join(' · '), nivel: pasado ? 100 : NIVEL_LLENO * Math.min(1, parte), pasado };
+}
+
+function depositoCategoria(k) {
   const { icono, tono } = aspectoDeposito(k.nombre);
-  const d = deposito(k.nombre, k.nombre, icono, euros(gastado), notas.join(' · '), pasado || abierto ? 100 : NIVEL_LLENO * Math.min(1, parte));
+  const { gastado, nota, nivel, pasado } = resumenCategoria(k);
+  const d = deposito(k.nombre, k.nombre, icono, euros(gastado), nota, nivel);
   d.classList.add('tono-' + tono);
   d.classList.toggle('pasado', pasado);
-  d.classList.toggle('abierto', abierto);
-  d.classList.toggle('lleno', pasado || abierto);
-  const boton = d.querySelector('button');
-  boton.setAttribute('aria-expanded', String(abierto));
-  boton.addEventListener('click', () => {
-    depositoAbierto = abierto ? null : k.nombre;
-    pintarDepositos();
-    if (!abierto) $('mes-categorias').querySelector('.deposito.abierto').scrollIntoView({ block: 'nearest', behavior: sinAnimaciones() ? 'auto' : 'smooth' });
-  });
-  if (abierto) d.firstChild.append(dentroDeposito(k));
+  d.querySelector('button').addEventListener('click', () => abrirCategoria(k.nombre));
   return d;
 }
 
+// Sus gastos, en el panel. Se busca la categoría cada vez que se pinta: los datos pueden haber cambiado debajo.
+function abrirCategoria(nombre) {
+  const actual = () => mesDatos.categorias.find((k) => k.nombre === nombre);
+  abrirListaPanel({
+    titulo: nombre,
+    sub: () => {
+      if (!actual()) return 'Este mes no';
+      const { gastado, nota } = resumenCategoria(actual());
+      return euros(gastado) + ' · ' + nota;
+    },
+    contenido: () => (actual() ? dentroDeposito(actual(), mesDatos) : crear('p', 'vacio', 'Este mes no tiene gastos.'))
+  });
+}
+
 // Lo que hay dentro: el presupuesto, los cargos fijos y los gastos por días, del más reciente al más antiguo.
-function dentroDeposito(k) {
-  const dentro = crear('div', 'deposito-dentro');
+function dentroDeposito(k, datos) {
+  const dentro = crear('div', 'panel-lista');
   const grupo = (titulo, filas, total) => {
     const g = crear('section', 'dia-mes');
     const cab = crear('h4', null, titulo);
@@ -1246,21 +1310,25 @@ function dentroDeposito(k) {
     g.append(cab, ...filas);
     dentro.append(g);
   };
-  const suma = (l) => Math.round(l.reduce((s, x) => s + x.importe, 0) * 100) / 100;
+  const suma = sumaImportes;
   const presupuestos = k.reglas.filter((g) => g.tipo === 'presupuesto');
-  if (presupuestos.length) grupo('Presupuesto del mes', presupuestos.map((g) => lineaGasto(g, '', () => editorReglaMes(g), false)));
+  if (presupuestos.length) grupo('Presupuesto del mes', presupuestos.map((g) => lineaGasto(g, '', () => editorReglaMes(g, datos), datos, false)));
 
   // Fase 17: una regla de varias veces trae una línea por vez, con su casilla; todas abren el editor de la regla.
   const fijos = k.reglas.filter((g) => g.tipo !== 'presupuesto');
   if (fijos.length) grupo('Cargos fijos', fijos.map((g) => lineaGasto(g,
     [g.fecha_cargo ? fechaCorta(g.fecha_cargo) : (g.vez ? '' : 'cada semana'), textoVez(g), textoNotaMes(g)].filter((x) => x).join(' · '),
-    () => editorReglaMes(g))), fijos.length > 1 ? suma(fijos) : null);
+    () => editorReglaMes(g, datos), datos)), fijos.length > 1 ? suma(fijos) : null);
 
   const porDia = new Map();
   k.movimientos.slice().reverse().forEach((m) => porDia.set(m.fecha, [...(porDia.get(m.fecha) || []), m]));
-  porDia.forEach((ms, fecha) => grupo(nombreDia(fecha), ms.map((m) => lineaGasto(m, '', () => editorRegistro({ id: m.id,
-    concepto: m.concepto, importe: m.importe, categoria: k.nombre, fecha: m.fecha }, 'Movimientos', destinoMes()))), ms.length > 1 ? suma(ms) : null));
+  porDia.forEach((ms, fecha) => grupo(nombreDia(fecha), ms.map((m) => lineaGasto(m, '', () => editorMovimientoMes(m, k.nombre), datos)),
+    ms.length > 1 ? suma(ms) : null));
   return dentro;
+}
+
+function editorMovimientoMes(m, categoria) {
+  return editorRegistro({ id: m.id, concepto: m.concepto, importe: m.importe, categoria, fecha: m.fecha }, 'Movimientos', destinoMes());
 }
 
 // "2026-12-26" → «Hoy», «Ayer» o «Sábado 26 dic».
@@ -1276,7 +1344,8 @@ function nombreDia(iso) {
 }
 
 // Un gasto: tocarlo abre su editor. Solo lo que falta por pagar lleva casilla; lo pagado se desmarca desde el editor.
-function lineaGasto(g, detalle, crearEditor, pagable = !g.sin_cargo) {
+// datos: la respuesta de «mes» de la que sale (en el calendario puede ser la del mes siguiente).
+function lineaGasto(g, detalle, crearEditor, datos, pagable = !g.sin_cargo) {
   const linea = crear('div', 'gasto-mes');
   if (pagable && (!g.pagado || g.guardando)) {
     const zona = crear('label', 'gasto-casilla');
@@ -1284,7 +1353,6 @@ function lineaGasto(g, detalle, crearEditor, pagable = !g.sin_cargo) {
     casilla.checked = g.pagado;
     casilla.disabled = !!g.guardando;
     casilla.setAttribute('aria-label', 'Marcar ' + g.concepto + ' como pagado');
-    const datos = mesDatos;
     casilla.addEventListener('change', () => marcarPago(datos, g, casilla.checked));
     zona.append(casilla);
     linea.append(zona);
@@ -1295,7 +1363,7 @@ function lineaGasto(g, detalle, crearEditor, pagable = !g.sin_cargo) {
   const nombre = crear('span', 'gasto-nombre', g.concepto);
   if (detalle) nombre.append(crear('small', null, detalle));
   boton.append(nombre, crear('span', 'gasto-importe', g.sin_cargo ? '—' : euros(g.importe)));
-  boton.addEventListener('click', () => abrirEditorMes(g, crearEditor, pagable));
+  boton.addEventListener('click', () => abrirEditorMes(g, crearEditor, datos, pagable));
   linea.append(boton);
   return linea;
 }
@@ -1317,10 +1385,10 @@ async function pedirAhorroMes() {
   repintarDepositos();
 }
 
-// Si «Mes» está a la vista y no se está editando ni moviendo; si no, al terminar.
+// Si «Inicio» está a la vista. Moviéndolos, al terminar.
 function repintarDepositos() {
-  if (!mesDatos || $('vista-mes').classList.contains('oculto')) return;
-  if (editorMes || depositosMoviendose()) repintarMesPendiente = repintarMesPendiente || 'caché';
+  if (!mesDatos || vistaActual !== 'inicio') return;
+  if (depositosMoviendose()) repintarMesPendiente = repintarMesPendiente || 'caché';
   else pintarDepositos();
 }
 
@@ -1383,7 +1451,7 @@ function abrirAhorroMes() {
       notificar('✓ ' + r.desc + (r.mes ? ' · cuenta en ' + partirEtiqueta(r.mes)[0] : ''), true);
       aplicarAhorro(r);
       repintarDepositos();
-      if (!$('vista-mes').classList.contains('oculto')) await cargarMes(mesDestino);   // lo aportado sale de tu mes
+      if (vistaActual === 'inicio') await cargarMes(mesDestino);   // lo aportado sale de tu mes
     } catch (err) {
       avisarEn(mensaje, err.message, true);
       aportar.disabled = false;
@@ -1398,53 +1466,88 @@ function abrirAhorroMes() {
 
 /* ---------- Panel que sube desde abajo (fase 29) ---------- */
 
-function abrirPanel(titulo, sub, ...contenido) {
+// volver: a dónde lleva la flecha de la cabecera (de un gasto, a la lista de la que salió); sin ella, no hay flecha.
+let volverPanel = null;
+let listaPanel = null;   // la lista que se ve: { titulo, sub(), contenido() }
+
+function abrirPanel(titulo, sub, contenido, volver = null) {
+  listaPanel = null;
+  volverPanel = volver;
+  mostrar('panel-volver', !!volver);
   $('panel-titulo').textContent = titulo;
   $('panel-sub').textContent = sub;
-  $('panel-cuerpo').replaceChildren(...contenido);
+  $('panel-cuerpo').replaceChildren(contenido);
   const p = $('panel');
   if (!p.open) p.showModal();
   p.scrollTop = 0;
   $('panel-titulo').focus({ preventScroll: true });   // el foco, en el título: en un campo abriría el teclado
 }
 
+// Los gastos de una categoría o de un día. Marcar uno como pagado, o que lleguen datos nuevos, la repinta en su sitio.
+function abrirListaPanel(lista) {
+  abrirPanel(lista.titulo, lista.sub(), lista.contenido());
+  listaPanel = lista;
+}
+
+function repintarListaPanel() {
+  if (!listaPanel || !$('panel').open) return;
+  $('panel-sub').textContent = listaPanel.sub();
+  $('panel-cuerpo').replaceChildren(listaPanel.contenido());
+}
+
 function cerrarPanel() {
+  listaPanel = null;
   if ($('panel').open) $('panel').close();
 }
 
-// Se cierra también deslizándolo hacia abajo desde la cabecera.
+// Un panel (dialog) se cierra con su botón, tocando fuera, con Escape o deslizándolo hacia abajo desde la cabecera.
 const CIERRE_PANEL_PX = 90;
-let gestoPanel = null;   // y donde empezó
 
-function moverPanel(e) {
-  if (gestoPanel == null) return;
-  $('panel').style.setProperty('--bajada', Math.max(0, e.clientY - gestoPanel) + 'px');
+function prepararPanel(panel, agarre, alCerrar) {
+  let inicio = null;   // y donde empezó el gesto
+  const soltar = (e) => {
+    if (inicio == null) return;
+    const cerrar = e.type === 'pointerup' && e.clientY - inicio > CIERRE_PANEL_PX;
+    inicio = null;
+    panel.classList.remove('arrastrando');
+    if (cerrar) panel.close();
+    panel.style.removeProperty('--bajada');
+  };
+  agarre.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    inicio = e.clientY;
+    panel.classList.add('arrastrando');
+    agarre.setPointerCapture(e.pointerId);
+  });
+  agarre.addEventListener('pointermove', (e) => {
+    if (inicio != null) panel.style.setProperty('--bajada', Math.max(0, e.clientY - inicio) + 'px');
+  });
+  agarre.addEventListener('pointerup', soltar);
+  agarre.addEventListener('pointercancel', soltar);
+  agarre.querySelector('[data-cerrar]').addEventListener('click', () => panel.close());
+  panel.addEventListener('click', (e) => { if (e.target === panel) panel.close(); });
+  // El aviso llega un poco después: si entre medias se abrió otra cosa, no es para ella.
+  panel.addEventListener('close', () => { if (!panel.open) alCerrar(); });
 }
 
-function soltarPanel(e) {
-  if (gestoPanel == null) return;
-  const cerrar = e.type === 'pointerup' && e.clientY - gestoPanel > CIERRE_PANEL_PX;
-  gestoPanel = null;
-  $('panel').classList.remove('arrastrando');
-  if (cerrar) cerrarPanel();
-  $('panel').style.removeProperty('--bajada');
-}
+/* ---------- Editar desde «Inicio» y «Mes» (fase 22) ---------- */
 
-/* ---------- Editar desde «Mes» (fase 22) ---------- */
+// Cualquier gasto se corrige desde su mes: al tocarlo sube el panel con el mismo editor de «Mis registros». Al guardar se
+// piden los datos otra vez.
+let editorMes = null;             // { mensaje }
+let repintarMesPendiente = null;  // el origen del último pintado que se saltó mientras se movían
 
-// Cualquier gasto se corrige desde su mes: al tocarlo sube el panel con el mismo editor de «Mis registros». Mientras está
-// abierto, una actualización del mes no repinta los depósitos. Al guardar se pide el mes otra vez.
-let editorMes = null;             // { etiqueta, mensaje }
-let repintarMesPendiente = null;  // el origen del último pintado que se saltó mientras se editaba o se movían
-
-async function abrirEditorMes(g, crearEditor, pagable) {
-  cerrarEditorMes(false);
+async function abrirEditorMes(g, crearEditor, datos, pagable) {
+  const lista = listaPanel;   // de dónde viene: la flecha vuelve ahí
   const mensaje = crear('p', 'estado editor-mes-estado');
   mensaje.setAttribute('role', 'status');
-  const este = { etiqueta: mesDatos.etiqueta, mensaje };
+  const este = { mensaje };
   const sub = g.fecha ? nombreDia(g.fecha) : g.tipo === 'presupuesto' ? 'Presupuesto de cada mes' : 'Cargo fijo' + (g.vez ? ' · ' + textoVez(g) : '');
   editorMes = este;
-  abrirPanel(g.concepto, sub, crear('p', 'estado', 'Cargando…'));
+  abrirPanel(g.concepto, sub, crear('p', 'estado', 'Cargando…'), lista && (() => {
+    editorMes = null;
+    abrirListaPanel(lista);
+  }));
   // El editor necesita las categorías, el «hoy» del servidor y los datos de las reglas: los de «Mis registros».
   if (!registros) {
     try {
@@ -1455,12 +1558,11 @@ async function abrirEditorMes(g, crearEditor, pagable) {
     }
     if (editorMes !== este) return;   // se cerró mientras cargaba
   }
-  $('panel-cuerpo').replaceChildren(...(pagable ? [casillaPagado(g)] : []), crearEditor(), mensaje);
+  $('panel-cuerpo').replaceChildren(...(pagable ? [casillaPagado(g, datos)] : []), crearEditor(), mensaje);
 }
 
 // Marcar o desmarcar como pagado, al momento y sin «Guardar cambios».
-function casillaPagado(g) {
-  const datos = mesDatos;
+function casillaPagado(g, datos) {
   const etiqueta = crear('label', 'ajuste panel-pagado', 'Pagado');
   const casilla = entrada('checkbox', '');
   casilla.checked = g.pagado;
@@ -1471,16 +1573,15 @@ function casillaPagado(g) {
   return etiqueta;
 }
 
-// repintar = false cuando enseguida se va a pintar otra cosa (otro editor, otro mes, otra pestaña).
+// repintar = false cuando enseguida se va a pintar otra cosa (otro mes, otra pestaña).
 function cerrarEditorMes(repintar = true) {
-  if (!editorMes) return;
   editorMes = null;
   cerrarPanel();
   if (repintar) repintarLoPendiente();
 }
 
 function repintarLoPendiente() {
-  if (!repintarMesPendiente || !mesDatos) return;
+  if (!repintarMesPendiente || !mesDatos || depositosMoviendose()) return;
   const origen = repintarMesPendiente;
   repintarMesPendiente = null;
   pintarMes(origen);
@@ -1490,7 +1591,7 @@ function repintarLoPendiente() {
 // cambio de importe es «Desde <mes> en adelante» (un cambio de precio desde el cargo de la regla en el mes visto; las
 // semanales, desde el día 1) o «Estaba mal desde el principio» (la corrección), sin casilla de fecha. Una regla que ya
 // terminó no está en esa lista: no se edita aquí.
-function editorReglaMes(g) {
+function editorReglaMes(g, datos) {
   const id = g.base || g.id;
   const regla = registros.recurrentes.filter((x) => x.id === id)[0];
   if (!regla) {
@@ -1500,8 +1601,8 @@ function editorReglaMes(g) {
     return aviso;
   }
   // Fases 23 y 24: en los mensuales que no son presupuesto (traen veces_normales), las veces y el importe solo de este mes.
-  const soloMes = g.veces_normales != null ? { etiqueta: mesDatos.etiqueta, linea: g } : null;
-  const desdeMes = { etiqueta: mesDatos.etiqueta, fecha: g.fecha_cargo || mesDatos.mes_inicio };
+  const soloMes = g.veces_normales != null ? { etiqueta: datos.etiqueta, linea: g } : null;
+  const desdeMes = { etiqueta: datos.etiqueta, fecha: g.fecha_cargo || datos.mes_inicio };
   return editorRegistro(regla, 'Recurrentes', destinoMes(), { desdeMes, soloMes });
 }
 
@@ -1519,10 +1620,8 @@ function destinoMes() {
     async hecho(x) {
       cerrarEditorMes(false);
       repintarMesPendiente = null;
-      registros = null;
-      cacheMes.clear();
       notificar(x.desc, true);
-      await cargarMes(mesDestino);
+      await refrescarTodo();
     }
   };
 }
@@ -1559,6 +1658,9 @@ function textoVecesMes(n) {
 // Marcado optimista: la casilla y el pendiente cambian al instante; si el servidor falla, vuelven atrás.
 // Se cambian los datos del mes (los de la caché) y desde ellos la pantalla, que puede haberse repintado.
 async function marcarPago(datos, g, pagado) {
+  // La línea que se tocó puede ser de una respuesta anterior: se cambian los datos que se ven ahora.
+  datos = cacheMes.get(datos.etiqueta) || datos;
+  g = datos.categorias.flatMap((k) => [...k.reglas, ...k.movimientos]).find((x) => x.id === g.id) || g;
   const pagos = pagosDe(datos.etiqueta);
   pagos.cambios++;
   pagos.enVuelo++;
@@ -1568,6 +1670,7 @@ async function marcarPago(datos, g, pagado) {
     await api('pagar', { etiqueta: datos.etiqueta, id: g.id, pagado });
   } catch (err) {
     aplicarPago(datos, g, !pagado);
+    cerrarPanel();   // el aviso saldría por debajo
     notificar('No se ha podido marcar «' + g.concepto + '»: ' + err.message, false, true);
   } finally {
     g.guardando = false;
@@ -1584,15 +1687,17 @@ function aplicarPago(datos, g, pagado) {
   pintarPago(datos, g);
 }
 
-// Cambian el pendiente, el agua y la línea; y, si el panel de ese gasto está abierto, su casilla.
+// Cambian el pendiente, el agua y la línea; y en el panel, la lista o la casilla del editor.
 function pintarPago(datos, g) {
-  if (datos !== mesDatos) return; // ya estás en otro mes: sus datos cambian, la pantalla no
-  $('mes-pendiente').textContent = euros(datos.cabecera.pendiente);
   const casilla = $('panel').querySelector('input[data-pago="' + CSS.escape(g.id) + '"]');
   if (casilla) {
     casilla.checked = g.pagado;
     casilla.disabled = !!g.guardando;
   }
+  repintarListaPanel();
+  if (vistaActual === 'calendario') pintarCalendario();
+  if (datos !== mesDatos) return; // el pago es de otro mes: «Inicio» no cambia
+  $('mes-pendiente').textContent = euros(datos.cabecera.pendiente);
   repintarDepositos();
 }
 
@@ -2375,6 +2480,10 @@ function pintarBandeja() {
   $('bandeja-aviso').textContent = aviso;
   mostrar('bandeja-aviso', !!aviso);
 
+  // Fase 30: en «Inicio», solo cuando hay algo que hacer. Al día, espera en «Mis registros», por si hay que corregir uno resuelto solo.
+  const sitio = $(pendientes.length || aviso ? 'bandeja-inicio' : 'bandeja-registros');
+  if ($('bandeja').parentElement !== sitio) sitio.append($('bandeja'));
+
   $('bandeja-lista').replaceChildren(...pendientes.map(tarjetaMovimiento));
   $('bandeja-pie').textContent = bandeja.ultima
     ? 'Última lectura: ' + fecha(bandeja.ultima.slice(0, 10)) + ' a las ' + bandeja.ultima.slice(11) : 'Todavía no se ha leído el banco.';
@@ -2523,7 +2632,7 @@ async function resolverMovimiento(m, params, boton, mensaje) {
     cacheMes.clear();
     registros = null;
     notificar('✓ ' + r.desc + (r.aviso ? ' · ' + r.aviso : ''), true);
-    cargarBandeja();
+    cargarVista();
   } catch (err) {
     avisarEn(mensaje, err.message, true);
     boton.disabled = false;
@@ -2543,7 +2652,7 @@ $('guardar').addEventListener('click', () => ejecutar($('guardar'), 'Guardando�
   corrigiendo = false;
   mostrar('previa', false);
   estado('Toca y di tu gasto');
-  notificar('✓ ' + r.datos.concepto + ' · ' + euros(r.datos.importe) + ' guardado en ' + r.hoja, true);
+  trasAnadir('✓ ' + r.datos.concepto + ' · ' + euros(r.datos.importe) + ' guardado en ' + r.hoja);
 }));
 
 $('corregir').addEventListener('click', () => {
@@ -2575,16 +2684,9 @@ $('deshacer').addEventListener('click', async (e) => {
   try {
     const r = await api('deshacer');
     notificar('↩︎ Deshecho: ' + r.desc, false);
-    cacheMes.clear();   // lo deshecho puede ser de cualquier mes (un cargo del banco, fase 28)
-    if (!$('vista-dictar').classList.contains('oculto')) await cargarBandeja();
-    if (!$('vista-registros').classList.contains('oculto')) await cargarRegistros();
-    if (!$('vista-mes').classList.contains('oculto')) {
-      cerrarEditorMes(false);   // fase 22: sus datos ya no valen
-      pedirAhorroMes();   // puede ser una aportación (fase 29)
-      repintarMesPendiente = null;
-      await cargarMes(mesDatos && mesDatos.etiqueta);
-    }
-    if (!$('vista-ahorro').classList.contains('oculto')) await cargarAhorro();
+    cerrarEditorMes(false);   // fase 22: sus datos ya no valen
+    repintarMesPendiente = null;
+    await refrescarTodo();   // lo deshecho puede ser de cualquier mes: un cargo del banco, una aportación…
   } catch (err) {
     notificar(err.message, true, true); // se puede reintentar
   }
@@ -2642,52 +2744,52 @@ $('form-ingreso').addEventListener('change', (e) => {
 $('ingreso-importe').addEventListener('input', () => { importeAuto = $('ingreso-importe').value === ''; });
 
 // Depósitos (fase 29): moverlos y el panel.
-prepararMudanza($('mes-categorias'), () => {
-  // El que esté abierto se cierra sin repintar: puede ser el que se está cogiendo.
-  depositoAbierto = null;
-  $('mes-categorias').querySelectorAll('.deposito.abierto').forEach((d) => {
-    d.classList.remove('abierto');
-    d.querySelector('.deposito-dentro').remove();
-    d.querySelector('button').setAttribute('aria-expanded', 'false');
-  });
-}, () => {
+prepararMudanza($('zona-depositos'), [{ caja: $('depositos-fijos'), fila: false }, { caja: $('depositos-fila'), fila: true }], () => {
   repintarMesPendiente = null;
   if (mesDatos) pintarMes('caché');
 });
 $('mover-depositos').addEventListener('click', () => {
   if (!mesDatos) return;
   empezarMudanza();
-  $('mes-categorias').querySelector('.deposito-boton').focus({ preventScroll: true });
+  $('depositos-fijos').querySelector('.deposito-boton').focus({ preventScroll: true });
 });
 $('mover-listo').addEventListener('click', terminarMudanza);
 $('mover-restablecer').addEventListener('click', () => restablecerOrden(depositosPorDefecto()));
 
-$('panel').addEventListener('close', () => { if (!$('panel').open) cerrarEditorMes(); });   // también con Escape
-$('panel').addEventListener('click', (e) => { if (e.target === $('panel')) cerrarPanel(); });   // tocar fuera
-$('panel-cerrar').addEventListener('click', cerrarPanel);
-$('panel-agarre').addEventListener('pointerdown', (e) => {
-  if (e.target.closest('button')) return;
-  gestoPanel = e.clientY;
-  $('panel').classList.add('arrastrando');
-  $('panel-agarre').setPointerCapture(e.pointerId);
+prepararPanel($('panel'), $('panel-agarre'), cerrarEditorMes);
+$('panel-volver').addEventListener('click', () => volverPanel && volverPanel());
+
+// Fase 30: dictar y añadir, en el botón central.
+prepararPanel($('anadir'), $('anadir-agarre'), alCerrarAnadir);
+$('abrir-anadir').addEventListener('click', abrirAnadir);
+
+$('cal-anterior').addEventListener('click', () => moverCalendario(-1));
+$('cal-siguiente').addEventListener('click', () => moverCalendario(1));
+$('cal-hoy').addEventListener('click', () => {
+  calEtiqueta = etiquetaDeHoy();
+  cargarCalendario();
 });
-$('panel-agarre').addEventListener('pointermove', moverPanel);
-$('panel-agarre').addEventListener('pointerup', soltarPanel);
-$('panel-agarre').addEventListener('pointercancel', soltarPanel);
 
 $('mes-anterior').addEventListener('click', () => moverMes(-1));
 $('mes-ingreso').addEventListener('click', alternarReparto);
 $('mes-siguiente').addEventListener('click', () => moverMes(1));
 $('mes-hoy').addEventListener('click', () => irAMes(mesDatos.por_defecto));
 
-document.querySelectorAll('.barra button').forEach((b) => {
+document.querySelectorAll('.barra [data-vista]').forEach((b) => {
   b.addEventListener('click', () => irA(b.dataset.vista));
+});
+
+// La portada no puede enseñar cifras de ayer: si la app llevaba un rato en segundo plano, al volver se piden los datos otra vez.
+const MS_AUSENCIA = 5 * 60 * 1000;
+let ausenteDesde = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) ausenteDesde = Date.now();
+  else if (ausenteDesde && Date.now() - ausenteDesde > MS_AUSENCIA && !$('anadir').open && !$('panel').open && !depositosMoviendose()) cargarVista();
 });
 
 /* ---------- Inicio ---------- */
 
-['marea-crear', 'marea-mes', 'marea-ahorro'].forEach((id) => crearMarea($(id)));
-nivelar('marea-crear', 0.3);
+['marea-mes', 'marea-ahorro'].forEach((id) => crearMarea($(id)));
 addEventListener('scroll', moverOlas, { passive: true });
 aplicarTema(document.documentElement.dataset.tema || temaDelSistema());
 aplicarModoPruebas();

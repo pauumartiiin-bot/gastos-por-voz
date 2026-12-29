@@ -9,7 +9,7 @@
   <title>Gastos por voz</title>
 
   <!-- Se ejecuta antes de pintar nada, para evitar un parpadeo del tema equivocado -->
-  <script src="tema.js?v=7.28.0"></script>
+  <script src="tema.js?v=7.29.0"></script>
 
   <!-- Instalable en la pantalla de inicio: se abre sin las barras de Safari -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap">
   <!-- ?v= obliga al navegador a descargar los archivos nuevos en cada versión -->
-  <link rel="stylesheet" href="styles.css?v=7.28.0">
+  <link rel="stylesheet" href="styles.css?v=7.29.0">
 </head>
 <body>
   <div class="manchas" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -50,163 +50,8 @@
       </form>
     </section>
 
-    <!-- Dictar -->
-    <section id="vista-dictar" class="oculto">
-      <div id="marea-crear" class="grabar con-marea">
-        <button id="boton" class="btn-grabar" type="button" aria-label="Grabar">
-          <svg class="icono-micro" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/></svg>
-          <svg class="icono-parar" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="3"/></svg>
-        </button>
-        <div id="nivel" class="nivel" aria-hidden="true">
-          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-        </div>
-        <p id="estado" class="estado" role="status" aria-live="polite">Toca y di tu gasto</p>
-      </div>
-
-      <!-- Vista previa: nada se guarda hasta pulsar Guardar -->
-      <article id="previa" class="tarjeta oculto" aria-label="Vista previa del gasto">
-        <p class="dicho">Has dicho «<span id="texto"></span>»</p>
-        <div class="titular">
-          <span id="concepto" class="concepto"></span>
-          <span id="importe" class="importe"></span>
-        </div>
-        <div id="chips" class="chips"></div>
-        <div id="avisos"></div>
-        <button id="guardar" class="btn-primario" type="button">Guardar</button>
-        <div class="fila">
-          <button id="corregir" class="btn-suave" type="button">Corregir por voz</button>
-          <button id="descartar" class="btn-borde" type="button">Descartar</button>
-        </div>
-      </article>
-
-      <!-- Por revisar (fase 28): los gastos que llegan del banco. La lista la pinta app.js; sin banco conectado, no se ve -->
-      <details id="bandeja" class="tarjeta plegable oculto">
-        <summary><span id="bandeja-titulo">Por revisar</span> <span id="bandeja-cuantos" class="chip chip-acento oculto"></span></summary>
-        <div class="bandeja">
-          <p id="bandeja-aviso" class="aviso aviso-error oculto"></p>
-          <div id="bandeja-lista" class="bandeja-lista"></div>
-          <p id="bandeja-pie" class="vacio"></p>
-          <details id="bandeja-resueltos" class="bandeja-solos oculto">
-            <summary>Resueltos solos</summary>
-            <div id="bandeja-solos" class="bandeja-lista"></div>
-          </details>
-        </div>
-      </details>
-
-      <!-- Nuevo gasto (fase 10): el mismo JSON que devuelve Haiku al dictar, escrito a mano; lo valida «guardar» de la v1 -->
-      <details id="nuevo-gasto" class="tarjeta plegable">
-        <summary>+ Nuevo gasto</summary>
-        <form id="form-gasto" class="form-categoria" novalidate>
-          <label class="campo" for="gasto-concepto">Concepto
-            <input id="gasto-concepto" type="text" maxlength="60" autocomplete="off" autocapitalize="sentences">
-          </label>
-          <label class="campo" for="gasto-importe">Importe (€)
-            <input id="gasto-importe" type="text" inputmode="decimal" autocomplete="off">
-          </label>
-          <label class="campo" for="gasto-categoria">Categoría
-            <select id="gasto-categoria"></select>
-          </label>
-          <fieldset class="segmentado segmentado-4" aria-label="Frecuencia">
-            <label><input type="radio" name="gasto-frecuencia" value="puntual" checked><span>Puntual</span></label>
-            <label><input type="radio" name="gasto-frecuencia" value="mensual"><span>Mensual</span></label>
-            <label><input type="radio" name="gasto-frecuencia" value="anual"><span>Anual</span></label>
-            <label><input type="radio" name="gasto-frecuencia" value="semanal"><span>Semanal</span></label>
-          </fieldset>
-          <label class="campo" for="gasto-fecha"><span id="gasto-fecha-texto">Día del gasto</span>
-            <input id="gasto-fecha" type="date">
-          </label>
-          <label id="campo-gasto-pagado" class="ajuste" for="gasto-pagado">Ya está pagado
-            <input type="checkbox" id="gasto-pagado" checked>
-          </label>
-          <label id="campo-gasto-cada" class="campo oculto" for="gasto-cada">Cada cuántos meses
-            <select id="gasto-cada">
-              <option value="1">1 (cada mes)</option><option value="2">2</option><option value="3">3 (trimestral)</option>
-              <option value="4">4</option><option value="6">6 (semestral)</option>
-            </select>
-          </label>
-          <label id="campo-gasto-veces" class="campo oculto" for="gasto-veces">Veces al mes
-            <select id="gasto-veces"></select>
-            <small>Si se cobra varias veces al mes (el barbero, dos veces). El importe es el de cada vez.</small>
-          </label>
-          <label id="campo-gasto-fin" class="campo oculto" for="gasto-fin">Último cargo (opcional)
-            <input id="gasto-fin" type="date">
-            <small>Si se acaba, como una compra a plazos. Vacío = sin fin.</small>
-          </label>
-          <p id="estado-gasto" class="estado" role="status" aria-live="polite"></p>
-          <button id="guardar-gasto" class="btn-primario" type="submit">Guardar gasto</button>
-        </form>
-      </details>
-
-      <!-- Nuevo ingreso (fase 9): plantilla, no voz. El mes lo propone la regla del día 20 -->
-      <details id="nuevo-ingreso" class="tarjeta plegable">
-        <summary>+ Nuevo ingreso</summary>
-        <form id="form-ingreso" class="form-categoria" novalidate>
-          <fieldset class="segmentado" aria-label="Tipo de ingreso">
-            <label><input type="radio" name="ingreso-tipo" value="nómina" checked><span>Nómina</span></label>
-            <label><input type="radio" name="ingreso-tipo" value="comisiones"><span>Comisiones</span></label>
-            <label><input type="radio" name="ingreso-tipo" value="extra"><span>Extra</span></label>
-          </fieldset>
-          <label class="campo" for="ingreso-importe">Importe (€)
-            <input id="ingreso-importe" type="text" inputmode="decimal" autocomplete="off">
-          </label>
-          <label class="campo" for="ingreso-fecha">Día en que entra
-            <input id="ingreso-fecha" type="date">
-          </label>
-          <label class="campo" for="ingreso-mes">Mes al que va
-            <select id="ingreso-mes"></select>
-            <small>Si entra a partir del día 20, va al mes siguiente. Puedes cambiarlo.</small>
-          </label>
-          <label class="campo" for="ingreso-concepto">Concepto (opcional)
-            <input id="ingreso-concepto" type="text" maxlength="60" autocomplete="off" autocapitalize="sentences">
-          </label>
-          <p id="aviso-ingreso" class="aviso aviso-pregunta oculto"></p>
-          <p id="estado-ingreso" class="estado" role="status" aria-live="polite"></p>
-          <button id="apuntar-ingreso" class="btn-primario" type="submit">Apuntar ingreso</button>
-        </form>
-      </details>
-
-      <!-- Nueva categoría (fase 7b): se crea con una plantilla, no por voz -->
-      <details id="nueva-categoria" class="tarjeta plegable">
-        <summary>+ Nueva categoría</summary>
-        <form id="form-categoria" class="form-categoria" novalidate>
-          <label class="campo" for="categoria-nombre">Nombre
-            <input id="categoria-nombre" type="text" maxlength="30" autocomplete="off" autocapitalize="sentences">
-          </label>
-          <label class="campo" for="categoria-descripcion">Descripción
-            <textarea id="categoria-descripcion" rows="3" maxlength="150"></textarea>
-            <small>Qué gastos entran. Sirve para clasificar tus dictados. Ej.: alquiler, luz e internet compartidos.</small>
-          </label>
-          <p id="estado-categoria" class="estado" role="status" aria-live="polite"></p>
-          <button id="crear-categoria" class="btn-primario" type="submit">Crear categoría</button>
-        </form>
-      </details>
-
-      <!-- Modo pruebas: parámetros y medidas -->
-      <section id="pruebas" class="tarjeta pruebas oculto" aria-labelledby="titulo-pruebas">
-        <h2 id="titulo-pruebas">Modo pruebas</h2>
-        <label class="campo" for="modelo">Modelo
-          <select id="modelo">
-            <option value="whisper-large-v3">whisper-large-v3</option>
-            <option value="whisper-large-v3-turbo">whisper-large-v3-turbo</option>
-          </select>
-        </label>
-        <label class="ajuste" for="vocabulario">Usar vocabulario <input type="checkbox" id="vocabulario"></label>
-        <dl>
-          <dt>Audio enviado</dt><dd id="kb-audio">—</dd>
-          <dt>ms_vocabulario</dt><dd id="ms-vocabulario">—</dd>
-          <dt>ms_groq</dt><dd id="ms-groq">—</dd>
-          <dt>ms_interpretar</dt><dd id="ms-interpretar">—</dd>
-          <dt>Servidor</dt><dd id="ms-servidor">—</dd>
-          <dt>Red y arranque</dt><dd id="ms-red">—</dd>
-          <dt>Total</dt><dd id="ms-total">—</dd>
-          <dt>Prob. sin voz</dt><dd id="prob-sin-voz">—</dd>
-        </dl>
-      </section>
-    </section>
-
-    <!-- Mes: solo lectura; las cifras las calculan las fórmulas de la hoja (fase 7) -->
-    <!-- Mes. «sin-datos»: la primera carga, con siluetas (.hueco) en lugar de cifras y tarjetas; la quita app.js al pintar -->
-    <section id="vista-mes" class="oculto sin-datos">
+    <!-- Inicio: solo lectura; las cifras las calculan las fórmulas de la hoja (fase 7). «sin-datos»: la primera carga, con siluetas (.hueco) en lugar de cifras y tarjetas; la quita app.js al pintar -->
+    <section id="vista-inicio" class="oculto sin-datos">
       <div id="marea-mes" class="mes-cabecera con-marea" aria-label="Mes elegido">
         <div class="mes-nav">
           <button id="mes-anterior" class="icono-btn" type="button" aria-label="Mes anterior" disabled>
@@ -236,16 +81,50 @@
         </dl>
         <p id="estado-mes" class="estado" role="status" aria-live="polite"></p>
       </div>
-      <div id="mes-categorias" class="depositos">
-        <div class="hueco hueco-deposito entero" aria-hidden="true"></div>
-        <div class="hueco hueco-deposito entero" aria-hidden="true"></div>
-        <div class="hueco hueco-deposito" aria-hidden="true"></div>
-        <div class="hueco hueco-deposito" aria-hidden="true"></div>
-        <div class="hueco hueco-deposito" aria-hidden="true"></div>
-        <div class="hueco hueco-deposito" aria-hidden="true"></div>
+      <div id="zona-depositos" class="zona-depositos">
+        <div id="bandeja-inicio"></div>
+        <!-- Fijos: el ahorro y las categorías con presupuesto. El resto, en la fila que se desliza -->
+        <div id="depositos-fijos" class="depositos">
+          <div class="hueco hueco-deposito entero" aria-hidden="true"></div>
+          <div class="hueco hueco-deposito entero" aria-hidden="true"></div>
+          <div class="hueco hueco-deposito entero" aria-hidden="true"></div>
+        </div>
+        <h3 id="titulo-fila" class="titulo-fila">Más categorías <span id="suma-fila"></span></h3>
+        <div id="depositos-fila" class="depositos-fila">
+          <div class="hueco hueco-frasco" aria-hidden="true"></div>
+          <div class="hueco hueco-frasco" aria-hidden="true"></div>
+          <div class="hueco hueco-frasco" aria-hidden="true"></div>
+          <div class="hueco hueco-frasco" aria-hidden="true"></div>
+        </div>
       </div>
       <button id="mover-depositos" class="btn-borde" type="button">Mover depósitos</button>
       <p id="mes-pruebas" class="estado oculto"></p>
+    </section>
+
+    <!-- Mes (fase 30): calendario con lo gastado y lo pendiente de cada día. Lo pinta calendario.js -->
+    <section id="vista-calendario" class="oculto">
+      <p id="estado-calendario" class="estado" role="status" aria-live="polite"></p>
+      <div class="cal-cabecera">
+        <h2 id="cal-nombre">Mes</h2>
+        <button id="cal-hoy" class="btn-suave mes-hoy oculto" type="button">Hoy</button>
+        <button id="cal-anterior" class="icono-btn" type="button" aria-label="Mes anterior" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button id="cal-siguiente" class="icono-btn" type="button" aria-label="Mes siguiente" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+        <p id="cal-resumen"></p>
+      </div>
+      <div class="cal-semana" aria-hidden="true"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+      <div id="cal-dias" class="cal-dias"></div>
+      <p class="cal-clave">
+        <span class="pagado"><i></i>Gastado</span> <span class="por-pagar"><i></i>Por pagar</span>
+        <span id="cal-clave-nomina" class="nomina oculto"><i></i><span></span></span>
+      </p>
+      <section class="seccion" aria-labelledby="titulo-viene">
+        <h3 id="titulo-viene" class="titulo-fila">Lo que viene <span id="cal-viene-total"></span></h3>
+        <div id="cal-viene" class="tarjeta cal-lista"></div>
+      </section>
+      <section id="cal-semanales" class="seccion oculto" aria-labelledby="titulo-semanales">
+        <h3 id="titulo-semanales" class="titulo-fila">Cada semana, sin día fijo</h3>
+        <div id="cal-semanales-lista" class="tarjeta cal-lista"></div>
+      </section>
     </section>
 
     <!-- Ahorro (fase 16): cuenta conjunta. Los totales y el progreso los calcula la hoja (pestaña Objetivos) -->
@@ -346,6 +225,23 @@
         </div>
       </section>
 
+      <!-- Por revisar, cuando está al día (fase 30): app.js lo cambia de sitio -->
+      <div id="bandeja-registros">
+        <!-- Por revisar (fase 28): los gastos que llegan del banco. La lista la pinta app.js; sin banco conectado, no se ve -->
+        <details id="bandeja" class="tarjeta plegable oculto">
+          <summary><span id="bandeja-titulo">Por revisar</span> <span id="bandeja-cuantos" class="chip chip-acento oculto"></span></summary>
+          <div class="bandeja">
+            <p id="bandeja-aviso" class="aviso aviso-error oculto"></p>
+            <div id="bandeja-lista" class="bandeja-lista"></div>
+            <p id="bandeja-pie" class="vacio"></p>
+            <details id="bandeja-resueltos" class="bandeja-solos oculto">
+              <summary>Resueltos solos</summary>
+              <div id="bandeja-solos" class="bandeja-lista"></div>
+            </details>
+          </div>
+        </details>
+      </div>
+
       <div class="tarjeta" aria-label="Ajustes">
         <h2>Ajustes</h2>
         <label class="ajuste" for="modo-pruebas">Modo pruebas <input type="checkbox" id="modo-pruebas"></label>
@@ -368,25 +264,177 @@
   </div>
   <p id="mover-aviso" class="solo-lector" role="status"></p>
 
-  <!-- Panel que sube desde abajo: el editor de un gasto y el ahorro, en «Mes». Lo rellena app.js -->
+  <!-- Panel que sube desde abajo: los gastos de una categoría o de un día, el editor de uno y el ahorro. Lo rellena app.js -->
   <dialog id="panel" class="panel" aria-labelledby="panel-titulo">
     <div id="panel-agarre" class="panel-agarre">
+      <button id="panel-volver" class="icono-btn oculto" type="button" aria-label="Volver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
       <div><h3 id="panel-titulo" tabindex="-1"></h3><p id="panel-sub"></p></div>
-      <button id="panel-cerrar" class="icono-btn" type="button" aria-label="Cerrar">
+      <button class="icono-btn" type="button" aria-label="Cerrar" data-cerrar>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
     </div>
     <div id="panel-cuerpo"></div>
   </dialog>
 
+  <!-- Añadir (fase 30): dictar o escribir un gasto, un ingreso o una categoría. Lo abre el botón central de la barra -->
+  <dialog id="anadir" class="panel" aria-labelledby="anadir-titulo">
+    <div id="anadir-agarre" class="panel-agarre">
+      <div><h3 id="anadir-titulo" tabindex="-1">Añadir</h3><p>Dicta un gasto o escríbelo</p></div>
+      <button class="icono-btn" type="button" aria-label="Cerrar" data-cerrar>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="anadir-cuerpo">
+      <div class="grabar">
+        <button id="boton" class="btn-grabar" type="button" aria-label="Grabar">
+          <svg class="icono-micro" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/></svg>
+          <svg class="icono-parar" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="3"/></svg>
+        </button>
+        <div id="nivel" class="nivel" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <p id="estado" class="estado" role="status" aria-live="polite">Toca y di tu gasto</p>
+      </div>
+
+      <!-- Vista previa: nada se guarda hasta pulsar Guardar -->
+      <article id="previa" class="tarjeta oculto" aria-label="Vista previa del gasto">
+        <p class="dicho">Has dicho «<span id="texto"></span>»</p>
+        <div class="titular">
+          <span id="concepto" class="concepto"></span>
+          <span id="importe" class="importe"></span>
+        </div>
+        <div id="chips" class="chips"></div>
+        <div id="avisos"></div>
+        <button id="guardar" class="btn-primario" type="button">Guardar</button>
+        <div class="fila">
+          <button id="corregir" class="btn-suave" type="button">Corregir por voz</button>
+          <button id="descartar" class="btn-borde" type="button">Descartar</button>
+        </div>
+      </article>
+
+      <!-- Nuevo gasto (fase 10): el mismo JSON que devuelve Haiku al dictar, escrito a mano; lo valida «guardar» de la v1 -->
+      <details id="nuevo-gasto" name="anadir" class="tarjeta plegable">
+        <summary>+ Nuevo gasto</summary>
+        <form id="form-gasto" class="form-categoria" novalidate>
+          <label class="campo" for="gasto-concepto">Concepto
+            <input id="gasto-concepto" type="text" maxlength="60" autocomplete="off" autocapitalize="sentences">
+          </label>
+          <label class="campo" for="gasto-importe">Importe (€)
+            <input id="gasto-importe" type="text" inputmode="decimal" autocomplete="off">
+          </label>
+          <label class="campo" for="gasto-categoria">Categoría
+            <select id="gasto-categoria"></select>
+          </label>
+          <fieldset class="segmentado segmentado-4" aria-label="Frecuencia">
+            <label><input type="radio" name="gasto-frecuencia" value="puntual" checked><span>Puntual</span></label>
+            <label><input type="radio" name="gasto-frecuencia" value="mensual"><span>Mensual</span></label>
+            <label><input type="radio" name="gasto-frecuencia" value="anual"><span>Anual</span></label>
+            <label><input type="radio" name="gasto-frecuencia" value="semanal"><span>Semanal</span></label>
+          </fieldset>
+          <label class="campo" for="gasto-fecha"><span id="gasto-fecha-texto">Día del gasto</span>
+            <input id="gasto-fecha" type="date">
+          </label>
+          <label id="campo-gasto-pagado" class="ajuste" for="gasto-pagado">Ya está pagado
+            <input type="checkbox" id="gasto-pagado" checked>
+          </label>
+          <label id="campo-gasto-cada" class="campo oculto" for="gasto-cada">Cada cuántos meses
+            <select id="gasto-cada">
+              <option value="1">1 (cada mes)</option><option value="2">2</option><option value="3">3 (trimestral)</option>
+              <option value="4">4</option><option value="6">6 (semestral)</option>
+            </select>
+          </label>
+          <label id="campo-gasto-veces" class="campo oculto" for="gasto-veces">Veces al mes
+            <select id="gasto-veces"></select>
+            <small>Si se cobra varias veces al mes (el barbero, dos veces). El importe es el de cada vez.</small>
+          </label>
+          <label id="campo-gasto-fin" class="campo oculto" for="gasto-fin">Último cargo (opcional)
+            <input id="gasto-fin" type="date">
+            <small>Si se acaba, como una compra a plazos. Vacío = sin fin.</small>
+          </label>
+          <p id="estado-gasto" class="estado" role="status" aria-live="polite"></p>
+          <button id="guardar-gasto" class="btn-primario" type="submit">Guardar gasto</button>
+        </form>
+      </details>
+
+      <!-- Nuevo ingreso (fase 9): plantilla, no voz. El mes lo propone la regla del día 20 -->
+      <details id="nuevo-ingreso" name="anadir" class="tarjeta plegable">
+        <summary>+ Nuevo ingreso</summary>
+        <form id="form-ingreso" class="form-categoria" novalidate>
+          <fieldset class="segmentado" aria-label="Tipo de ingreso">
+            <label><input type="radio" name="ingreso-tipo" value="nómina" checked><span>Nómina</span></label>
+            <label><input type="radio" name="ingreso-tipo" value="comisiones"><span>Comisiones</span></label>
+            <label><input type="radio" name="ingreso-tipo" value="extra"><span>Extra</span></label>
+          </fieldset>
+          <label class="campo" for="ingreso-importe">Importe (€)
+            <input id="ingreso-importe" type="text" inputmode="decimal" autocomplete="off">
+          </label>
+          <label class="campo" for="ingreso-fecha">Día en que entra
+            <input id="ingreso-fecha" type="date">
+          </label>
+          <label class="campo" for="ingreso-mes">Mes al que va
+            <select id="ingreso-mes"></select>
+            <small>Si entra a partir del día 20, va al mes siguiente. Puedes cambiarlo.</small>
+          </label>
+          <label class="campo" for="ingreso-concepto">Concepto (opcional)
+            <input id="ingreso-concepto" type="text" maxlength="60" autocomplete="off" autocapitalize="sentences">
+          </label>
+          <p id="aviso-ingreso" class="aviso aviso-pregunta oculto"></p>
+          <p id="estado-ingreso" class="estado" role="status" aria-live="polite"></p>
+          <button id="apuntar-ingreso" class="btn-primario" type="submit">Apuntar ingreso</button>
+        </form>
+      </details>
+
+      <!-- Nueva categoría (fase 7b): se crea con una plantilla, no por voz -->
+      <details id="nueva-categoria" name="anadir" class="tarjeta plegable">
+        <summary>+ Nueva categoría</summary>
+        <form id="form-categoria" class="form-categoria" novalidate>
+          <label class="campo" for="categoria-nombre">Nombre
+            <input id="categoria-nombre" type="text" maxlength="30" autocomplete="off" autocapitalize="sentences">
+          </label>
+          <label class="campo" for="categoria-descripcion">Descripción
+            <textarea id="categoria-descripcion" rows="3" maxlength="150"></textarea>
+            <small>Qué gastos entran. Sirve para clasificar tus dictados. Ej.: alquiler, luz e internet compartidos.</small>
+          </label>
+          <p id="estado-categoria" class="estado" role="status" aria-live="polite"></p>
+          <button id="crear-categoria" class="btn-primario" type="submit">Crear categoría</button>
+        </form>
+      </details>
+
+      <!-- Modo pruebas: parámetros y medidas -->
+      <section id="pruebas" class="tarjeta pruebas oculto" aria-labelledby="titulo-pruebas">
+        <h2 id="titulo-pruebas">Modo pruebas</h2>
+        <label class="campo" for="modelo">Modelo
+          <select id="modelo">
+            <option value="whisper-large-v3">whisper-large-v3</option>
+            <option value="whisper-large-v3-turbo">whisper-large-v3-turbo</option>
+          </select>
+        </label>
+        <label class="ajuste" for="vocabulario">Usar vocabulario <input type="checkbox" id="vocabulario"></label>
+        <dl>
+          <dt>Audio enviado</dt><dd id="kb-audio">—</dd>
+          <dt>ms_vocabulario</dt><dd id="ms-vocabulario">—</dd>
+          <dt>ms_groq</dt><dd id="ms-groq">—</dd>
+          <dt>ms_interpretar</dt><dd id="ms-interpretar">—</dd>
+          <dt>Servidor</dt><dd id="ms-servidor">—</dd>
+          <dt>Red y arranque</dt><dd id="ms-red">—</dd>
+          <dt>Total</dt><dd id="ms-total">—</dd>
+          <dt>Prob. sin voz</dt><dd id="prob-sin-voz">—</dd>
+        </dl>
+      </section>
+    </div>
+  </dialog>
+
   <nav id="barra" class="barra oculto" aria-label="Secciones">
-    <button type="button" data-vista="dictar" aria-current="page">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/></svg>
-      Crear
+    <button type="button" data-vista="inicio" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM9 21v-7h6v7"/></svg>
+      Inicio
     </button>
-    <button type="button" data-vista="mes">
+    <button type="button" data-vista="calendario">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
       Mes
+    </button>
+    <button id="abrir-anadir" class="barra-mic" type="button" aria-label="Dictar o añadir" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/></svg>
     </button>
     <button type="button" data-vista="ahorro">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/><path d="M16 11h.01"/></svg>
@@ -394,12 +442,13 @@
     </button>
     <button type="button" data-vista="registros">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
-      Mis registros
+      Registros
     </button>
   </nav>
 
-  <script src="config.js?v=7.28.0"></script>
-  <script src="depositos.js?v=7.28.0"></script>
-  <script src="app.js?v=7.28.0"></script>
+  <script src="config.js?v=7.29.0"></script>
+  <script src="depositos.js?v=7.29.0"></script>
+  <script src="calendario.js?v=7.29.0"></script>
+  <script src="app.js?v=7.29.0"></script>
 </body>
 </html>

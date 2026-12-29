@@ -4,6 +4,22 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
+**Fase 30 — Inicio y calendario (v2.24) — en pruebas en el iPhone.** `?v=` 7.29.0. Elegida por Pau entre maquetas (29 dic 2026): tres parejas de portada y calendario → el
+Inicio de «Cuadrícula» con el Mes de «Marea»; y dos formas de colocar los depósitos → «Frascos». Solo cambia la app: ni la hoja, ni Apps Script, ni la API.
+- **Inicio** es la portada, y lo que hasta ahora era «Mes» (con sus flechas de mes). El ahorro y las categorías con presupuesto, fijos; el resto, frascos en una fila que
+  se desliza. Al tocar uno sube el panel con sus gastos; de un gasto se vuelve a la lista con la flecha.
+- **Mover, en dos grupos** (decisión de Pau): cada depósito se mueve dentro del suyo, porque el grupo lo decide si tiene presupuesto. La fila se despliega de tres en tres.
+- **Mes** es un calendario del 1 al 31 (`calendario.js`). El mes de presupuesto va de nómina a nómina, así que se piden dos (`mes` del que se ve y del siguiente) y se junta lo que
+  cae dentro, sin repetir. Una línea marca el día de la nómina (de `ingresos`). Sus sumas no siempre coinciden con las de Inicio. Los cargos fijos salen en el día de su
+  regla; los semanales, aparte, porque no tienen día.
+- **El botón central** abre el panel de dictar y añadir (decisión de Pau); desaparece la pestaña «Crear». Cerrar el panel mientras graba lo cancela sin enviar nada; cerrarlo
+  mientras interpreta no pierde la propuesta. Dictar cuesta un toque más que antes.
+- **«Por revisar»** sale en Inicio solo si hay algo pendiente o un aviso; al día, espera en Registros (por si hay que corregir uno que se resolvió solo).
+- Si la app llevaba más de 5 minutos en segundo plano, al volver se piden los datos: la portada no puede enseñar cifras viejas.
+Probado en local con el servidor simulado y la v1 real, en claro, oscuro y a 320 px: 50 comprobaciones, entre ellas que los gastos de diciembre del calendario suman lo mismo que la
+hoja. **Falta el iPhone**, sobre todo el micrófono dentro del panel.
+Queda del plan: el panel también para editar en Registros, Ahorro y «Por revisar», y la curva de gasto.
+
 **Arreglo de la fase 29: arrastre y carga (v2.23.1, 29 dic 2026) — hecho.** Confirmado por Pau en el iPhone. `?v=` 7.28.0. Visto por Pau en el iPhone: el arrastre iba a tirones,
 la pantalla subía o bajaba sola y «Mes» salía roto al cargar. Causas, medidas en local contra la versión anterior:
 - **La página se deslizaba sola** al coger un depósito de la parte baja, sin mover el dedo (472 px en 1,4 s). Ahora solo si el dedo va hacia el borde, arrancando
