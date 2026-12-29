@@ -118,11 +118,11 @@ button:disabled { cursor: default; opacity: 0.5; }
 .oculto { display: none !important; }
 
 /* Bloques en columna */
-#form-token, #vista-dictar, #avisos, #vista-mes, #vista-ahorro, #vista-registros { display: flex; flex-direction: column; }
+#form-token, #avisos, #vista-inicio, #vista-calendario, #vista-ahorro, #vista-registros { display: flex; flex-direction: column; }
 #avisos { gap: 10px; }
 #form-token { gap: 14px; }
-#vista-mes, #vista-ahorro { gap: 16px; }
-#vista-dictar, #vista-registros { gap: 20px; }
+#vista-inicio, #vista-ahorro { gap: 16px; }
+#vista-registros { gap: 20px; }
 
 /* Fondo: tres manchas de color muy suaves, para que las tarjetas tengan algo que dejar pasar */
 .manchas { position: fixed; z-index: -1; inset: -10vh -20vw; background: var(--fondo); overflow: hidden; pointer-events: none; }
@@ -168,10 +168,8 @@ button:disabled { cursor: default; opacity: 0.5; }
 }
 .con-marea .icono-btn, .con-agua .cabecera .icono-btn { color: var(--sobre-agua); }
 /* Lo primero que hay debajo monta sobre el agua */
-#mes-categorias, #ahorro-objetivo { position: relative; margin-top: -58px; }
-/* (en «Crear», la vista previa, la bandeja del banco o «+ Nuevo gasto»: la primera que se vea) */
-.grabar + .tarjeta:not(.oculto), .grabar + .oculto + .tarjeta, .grabar + .oculto + .oculto + .tarjeta { position: relative; margin-top: -66px; }
-#ahorro-objetivo, .grabar + .tarjeta, .grabar + .oculto + .tarjeta, .grabar + .oculto + .oculto + .tarjeta {
+#zona-depositos, #ahorro-objetivo { position: relative; margin-top: -58px; }
+#ahorro-objetivo, #bandeja-inicio > .tarjeta {
   background: var(--cristal);
   -webkit-backdrop-filter: blur(16px) saturate(1.5);
   backdrop-filter: blur(16px) saturate(1.5);
@@ -215,27 +213,27 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 /* ---------- Grabar ---------- */
 
-.grabar { display: flex; flex-direction: column; align-items: center; gap: 38px; }
-.grabar > :not(.marea) { position: relative; z-index: 1; }
-.grabar .nivel { margin-bottom: -18px; }
-/* Aro de cristal alrededor del botón */
+.grabar { position: relative; display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 22px 0 4px; }
+.grabar > * { position: relative; z-index: 1; }
+.grabar .nivel { margin-bottom: -12px; }
+/* Aro alrededor del botón */
 .grabar::before {
   content: "";
   position: absolute;
   z-index: 0;
-  top: calc(81px + env(safe-area-inset-top));
+  top: 0;
   left: 50%;
-  width: 188px;
-  height: 188px;
-  margin-left: -94px;
-  border: 1px solid rgba(255, 255, 255, 0.36);
+  width: 164px;
+  height: 164px;
+  margin-left: -82px;
+  border: 1px solid var(--borde);
   border-radius: 50%;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.06) 60%);
+  background: var(--primario-suave);
 }
 
 .btn-grabar {
-  width: 138px;
-  height: 138px;
+  width: 120px;
+  height: 120px;
   border-radius: 50%;
   border: 7px solid #EFE7F2;
   display: flex;
@@ -270,7 +268,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 .estado { margin: 0; min-height: 20px; font-size: 14px; text-align: center; color: var(--secundario); }
 .estado.error { color: var(--error); font-weight: 600; }
 /* «Cargando…» y «Actualizando…», en la línea del título: si ocuparan sitio, toda la página bajaría y volvería a subir */
-#estado-mes:not(.error), #estado-ahorro:not(.error), #estado-registros:not(.error) {
+#estado-mes:not(.error), #estado-ahorro:not(.error), #estado-registros:not(.error), #estado-calendario:not(.error) {
   position: absolute;
   top: calc(env(safe-area-inset-top) + 38px);
   left: 116px;
@@ -354,7 +352,7 @@ button:disabled { cursor: default; opacity: 0.5; }
   position: fixed;
   left: 16px;
   right: 16px;
-  bottom: calc(env(safe-area-inset-bottom) + 92px);
+  bottom: calc(env(safe-area-inset-bottom) + 112px);
   background: var(--cristal);
   -webkit-backdrop-filter: blur(22px) saturate(1.5);
   backdrop-filter: blur(22px) saturate(1.5);
@@ -521,7 +519,7 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .btn-peligro { flex: 1; height: 46px; border-radius: 14px; font-size: 15px; font-weight: 600; background: transparent; color: var(--error); border: 1px solid var(--error); }
 /* Segundo toque pendiente: el botón pide confirmación */
 .btn-peligro.confirmar, .btn-borde.confirmar { background: var(--error); color: var(--solido); border-color: var(--error); font-weight: 800; }
-#estado-registros:empty { display: none; }
+#estado-registros:empty, #estado-calendario:empty { display: none; }
 
 /* ---------- Nueva categoría (fase 7b) ---------- */
 
@@ -639,8 +637,8 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .mes-restante dd.negativo { color: var(--sobre-agua-error); }
 
 #estado-mes:empty { display: none; }
-#mes-restante.cargando, #mes-cifras.cargando, #mes-categorias.cargando { opacity: 0.5; transition: opacity 0.2s; }
-#mes-categorias.cargando { pointer-events: none; }   /* no se marca un pago en un mes que se está yendo */
+#mes-restante.cargando, #mes-cifras.cargando, #zona-depositos.cargando { opacity: 0.5; transition: opacity 0.2s; }
+#zona-depositos.cargando { pointer-events: none; }   /* no se marca un pago en un mes que se está yendo */
 
 .categoria-cabecera { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .categoria-cabecera h3 { margin: 0; font-size: 17px; font-weight: 800; }
@@ -746,8 +744,8 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
   box-shadow: var(--sombra-tarjeta);
 }
 .deposito.entero { grid-column: 1 / -1; }
-.deposito.lleno .deposito-cuerpo { background: var(--agua-delante); }
-.deposito.lleno .agua { visibility: hidden; }   /* sin borde de ola: te has pasado, o está abierto */
+.deposito.pasado .deposito-cuerpo { background: var(--agua-delante); }
+.deposito.pasado .agua { visibility: hidden; }   /* sin borde de ola: te has pasado */
 .deposito-boton {
   width: 100%;
   min-height: 138px;
@@ -799,9 +797,11 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .marcas i.media { width: 100%; height: 0; padding: 0; border: 0; opacity: 0.85; line-height: 0; }
 .marcas i.media::after { content: ""; position: absolute; right: 0; top: -1px; width: 20px; border-top: 2px solid var(--texto); }
 
-/* Abierto: los gastos */
-.deposito-dentro { padding: 0 16px 10px; }
-.dia-mes { padding: 4px 0; border-top: 1px solid color-mix(in srgb, var(--texto) 15%, transparent); }
+/* Los gastos de una categoría o de un día, en el panel */
+.panel-lista { padding: 2px 16px 10px; border-radius: 24px; border: 1px solid var(--filo); background: var(--solido); box-shadow: var(--sombra-tarjeta); }
+.dia-mes { padding: 4px 0; }
+.dia-mes + .dia-mes, .gasto-mes + .gasto-mes { border-top: 1px solid var(--borde); }
+.dia-mes .gasto-mes + .gasto-mes { border: 0; }
 .dia-mes h4 { display: flex; justify-content: space-between; margin: 0; padding: 8px 0 0; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .gasto-mes { display: flex; align-items: center; margin: 0 -8px; }
 .gasto-mes > button { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px;
@@ -837,8 +837,8 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .moviendo-depositos .con-marea *, .moviendo-depositos .mando-mover, .moviendo-depositos .icono-btn { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .moviendo-depositos .mando-mover { background: var(--solido); }
 #mover-depositos { flex: none; }
-#vista-mes .con-marea, #mover-depositos, .barra { transition: opacity 0.3s, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
-.moviendo-depositos #vista-mes .con-marea { opacity: 0.5; }
+#vista-inicio .con-marea, #mover-depositos, .barra { transition: opacity 0.3s, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+.moviendo-depositos #vista-inicio .con-marea { opacity: 0.5; }
 .moviendo-depositos #mover-depositos { opacity: 0; pointer-events: none; }
 .moviendo-depositos .barra { opacity: 0; transform: translateY(24px); pointer-events: none; }
 .mando-mover {
@@ -900,10 +900,12 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 @starting-style { .panel[open] { transform: translateY(100%); } }
 .panel.arrastrando { transition: none; }
 .panel::backdrop { background: rgba(20, 8, 40, 0.5); }
-.panel-agarre { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 12px; padding: 28px 0 16px; touch-action: none; }
+.panel-agarre { position: relative; display: flex; align-items: center; gap: 12px; padding: 28px 0 16px; touch-action: none; }
 .panel-agarre::before { content: ""; position: absolute; top: 11px; left: 50%; width: 42px; height: 5px; margin-left: -21px; border-radius: 9px; background: var(--borde); }
 .panel h3 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; outline: none; }
-#panel-sub { margin: 1px 0 0; font-size: 13px; color: var(--secundario); }
+.panel-agarre > div { flex: 1; min-width: 0; }
+.panel-agarre > .icono-btn { flex: none; }
+.panel-agarre p { margin: 1px 0 0; font-size: 13px; color: var(--secundario); }
 #panel-cuerpo { display: flex; flex-direction: column; gap: 14px; }
 .panel .editor { padding: 0; border: 0; }
 .panel .editor > .btn-borde, .panel .editor > .btn-primario { flex: none; }
@@ -938,3 +940,104 @@ html:has(.panel[open]) { overflow: hidden; }
 .sin-datos .mes-ahorro dd { width: 62px; }
 .sin-datos:has(.estado.error) .hueco { animation: none; }
 @media (prefers-reduced-motion: reduce) { .hueco { animation: none; } }
+.hueco-frasco { flex: none; width: 124px; height: 196px; border-radius: 24px 24px 36px 36px; background: var(--solido); }
+
+/* ---------- Inicio: la fila que se desliza (fase 30) ---------- */
+
+body { overflow-x: clip; }   /* al mover, los frascos salen de su fila */
+.zona-depositos { display: flex; flex-direction: column; gap: 12px; }
+#bandeja-inicio:empty, #bandeja-registros:empty { display: none; }
+.titulo-fila { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 4px 0; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+.titulo-fila span { font-size: 14px; font-weight: 600; color: var(--secundario); font-variant-numeric: tabular-nums; }
+.sin-datos .titulo-fila { visibility: hidden; }
+/* Llega a los bordes de la pantalla: el último que se ve sale cortado, y así se nota que hay más */
+.depositos-fila {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  margin: 0 -16px;
+  padding: 2px 16px 22px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  scroll-padding: 16px;
+}
+.depositos-fila::-webkit-scrollbar { display: none; }
+.depositos-fila .deposito { flex: none; width: 124px; scroll-snap-align: start; scroll-margin: 0; }
+.depositos-fila .deposito-cuerpo { border-radius: 24px 24px 36px 36px; }
+.depositos-fila .deposito-boton { min-height: 194px; padding: 14px 13px 18px; border-radius: 24px 24px 36px 36px; }
+.depositos-fila .deposito-nombre { flex-direction: column; align-items: flex-start; gap: 6px; font-size: 15px; }
+.depositos-fila .deposito-pie strong { font-size: 19px; }
+.depositos-fila .deposito-nota { line-height: 1.25; }
+/* Moviéndolos, se despliegan: --escala los hace caber de tres en tres (depositos.js) */
+.depositos-fila.moviendo { overflow: visible; padding: 0; }
+.depositos-fila.moviendo .deposito-cuerpo { scale: var(--escala, 1); transition: transform 0.26s cubic-bezier(0.3, 0, 0.2, 1), scale 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+.depositos-fila.moviendo .cogido .deposito-cuerpo, .depositos-fila.parando .deposito-cuerpo { scale: 1; }
+
+/* ---------- Barra: el micrófono, en el centro (fase 30) ---------- */
+
+.barra .barra-mic {
+  flex: 0 0 66px;
+  width: 66px;
+  height: 66px;
+  min-height: 66px;
+  margin: -26px 2px 0;
+  border-radius: 50%;
+  color: var(--sobre-primario);
+  background: linear-gradient(145deg, var(--primario), var(--acento));
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--primario) 55%, #000000), 0 14px 22px -8px rgba(50, 25, 110, 0.7);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.barra .barra-mic:active { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in srgb, var(--primario) 55%, #000000); }
+.barra .barra-mic svg { width: 28px; height: 28px; }
+.anadir-cuerpo { display: flex; flex-direction: column; gap: 14px; }
+.anadir-cuerpo .tarjeta { box-shadow: none; border-color: var(--borde); }
+
+/* ---------- Mes: el calendario (calendario.js, fase 30) ---------- */
+
+#vista-calendario { gap: 14px; }
+.cal-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 0 4px; }
+.cal-cabecera h2 { flex: 1; min-width: 0; margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+.cal-cabecera p { flex: 1 0 100%; min-height: 19px; margin: 0; font-size: 14px; color: var(--secundario); font-variant-numeric: tabular-nums; }
+.cal-cabecera .mes-hoy { margin: 0; background: var(--primario-suave); color: var(--primario-tinta); }
+.cal-semana, .cal-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-semana { margin-bottom: -8px; font-size: 13px; font-weight: 600; text-align: center; color: var(--secundario); }
+.dia-calendario {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 0.8;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 6px 6px 5px;
+  border: 1px solid var(--filo);
+  border-radius: 13px 13px 17px 17px;
+  background: var(--solido);
+  box-shadow: 0 5px 10px -7px rgba(50, 30, 90, 0.55);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.dia-calendario.vacio-dia { background: color-mix(in srgb, var(--solido) 45%, transparent); box-shadow: none; color: var(--secundario); }
+.dia-calendario.hoy { outline: 2.5px solid var(--primario); outline-offset: 1px; }
+.dia-importe { font-size: 13px; letter-spacing: -0.04em; white-space: nowrap; }
+.agua-dia { position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: var(--nivel-dia); }
+.agua-dia svg { position: absolute; left: 0; bottom: 0; width: 100%; height: calc(100% + 2px); fill: var(--agua-dia); }
+.pagado { --agua-dia: #CFC1F6; }
+.por-pagar { --agua-dia: var(--ahorro-delante); }
+[data-tema="oscuro"] .pagado { --agua-dia: #5D5090; }
+.cal-clave { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 4px; font-size: 14px; }
+.cal-clave i { display: inline-block; width: 13px; height: 13px; margin-right: 7px; border-radius: 4px; vertical-align: -1px; background: var(--agua-dia); }
+/* El día de la nómina: desde ahí, el gasto ya cuenta para el mes de presupuesto siguiente */
+.dia-calendario.empieza-mes::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--acento); }
+.cal-clave .nomina i { width: 4px; border-radius: 2px; background: var(--acento); }
+.cal-lista { display: block; padding: 6px 16px; }
+.cal-lista .vacio { margin: 10px 0; }
+#vista-calendario .seccion { gap: 10px; }
+@media (max-width: 374px) {
+  .dia-calendario { padding: 5px 4px 4px; }
+  .dia-importe { font-size: 12px; letter-spacing: -0.06em; }
+}

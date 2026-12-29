@@ -1,4 +1,4 @@
-// Depósitos de «Mes» (fase 29): el icono y el tono de cada uno, su orden y cómo se mueven. app.js los pinta con los datos.
+// Depósitos de «Inicio» (fases 29 y 30): el icono y el tono de cada uno, su orden y cómo se mueven. app.js los pinta con los datos.
 
 /* ---------- Icono y tono ---------- */
 
@@ -95,6 +95,9 @@ function anchosDepositos(items) {
  *  - Los que se apartan van con un muelle hacia su sitio (tira más cuanto más lejos, y frena): cambiar de rumbo a medias no se nota
  *    porque conserva la velocidad. Solo se calculan y se escriben los que se están moviendo.
  *  - Nadie cambia de tamaño durante el arrastre: obligaría a recolocar los textos en cada fotograma.
+ *
+ * Hay dos grupos (fase 30): los fijos, en rejilla, y la fila que se desliza. Cada depósito se mueve dentro del suyo, porque el grupo
+ * lo decide si tiene presupuesto. Al mover, la fila se despliega de tres en tres: así se ven todos y no hay que deslizar a ciegas.
  */
 const MUELLE = 300;             // dureza y freno: rápido y con un rebote apenas visible
 const FRENO = 27;
@@ -103,17 +106,31 @@ const MS_PULSAR = 430;          // para empezar; una vez en marcha, se cogen al 
 const MS_DUDA = 80;             // el sitio nuevo tiene que mantenerse este rato: cruzar la pantalla no alborota a todos
 const BORDE_PX = 96;            // cerca del borde de la pantalla, la página acompaña: despacio, y más rápido cuanto más cerca
 const DESLIZAR_MAX = 560;       // px por segundo
+const COLUMNAS_FILA = 3;        // la fila, desplegada
+const MARGEN_FILA = 16;         // la fila llega a los bordes de la pantalla; sus depósitos empiezan aquí
+const HUECO_FILA = 10;
 const menosMovimiento = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
-const mudanza = { activa: false, saliendo: 0, fichas: [], mano: null, bucle: 0, ultimo: 0, sinToque: false, caja: null, alEmpezar: null, alTerminar: null };
+// grupos: [{ caja, fila (true si es la que se desliza), fichas, ancho, alto }]
+const mudanza = { activa: false, saliendo: 0, grupos: [], mano: null, bucle: 0, ultimo: 0, sinToque: false, alTerminar: null };
+
+function fichasMudanza() {
+  return mudanza.grupos.flatMap((g) => g.fichas);
+}
 
 function depositosMoviendose() {
   return mudanza.activa;
 }
 
-// Dónde va cada uno si están en ese orden: la rejilla, en números. enteros: quién ocupa la fila entera.
-function planoDepositos(lista, enteros) {
-  const ancho = mudanza.ancho;
+// Dónde va cada uno de un grupo si están en ese orden. definitivo: como quedan al terminar.
+function planoDepositos(g, lista, definitivo) {
+  if (g.fila) return definitivo ? planoFila(g, lista) : planoDesplegado(g, lista);
+  return planoRejilla(g, lista, definitivo ? anchosDepositos(lista) : lista.map((f) => f.ancho));
+}
+
+// La rejilla, en números. enteros: quién ocupa la fila entera.
+function planoRejilla(g, lista, enteros) {
+  const ancho = g.ancho;
   const medio = (ancho - HUECO_DEPOSITOS) / 2;
   const r = [];
   let y = 0;
@@ -135,14 +152,30 @@ function planoDepositos(lista, enteros) {
   return r;
 }
 
-// definitivo: con la regla de la rejilla (al terminar); si no, cada uno con su tamaño.
+function planoFila(g, lista) {
+  const r = lista.map((f, i) => ({ x: MARGEN_FILA + i * (f.w + HUECO_FILA), y: g.arriba, w: f.w }));
+  r.alto = g.altoFila;
+  return r;
+}
+
+// De tres en tres y un poco más pequeños (g.escala, que aplica el CSS desde el centro).
+function planoDesplegado(g, lista) {
+  const paso = (g.ancho - 2 * MARGEN_FILA + HUECO_FILA) / COLUMNAS_FILA;
+  const alto = lista.length ? lista[0].h * g.escala + HUECO_FILA : 0;
+  const r = lista.map((f, i) => ({ x: MARGEN_FILA + (i % COLUMNAS_FILA) * paso + (paso - HUECO_FILA - f.w) / 2,
+    y: Math.floor(i / COLUMNAS_FILA) * alto - f.h * (1 - g.escala) / 2, w: f.w }));
+  r.alto = Math.ceil(lista.length / COLUMNAS_FILA) * alto;
+  return r;
+}
+
 function darSitios(definitivo = false) {
-  const m = mudanza;
-  const plano = planoDepositos(m.fichas, definitivo ? anchosDepositos(m.fichas) : m.fichas.map((f) => f.ancho));
-  // La página nunca se acorta mientras se mueven: si estás abajo del todo, daría un salto.
-  m.alto = Math.max(m.alto, plano.alto);
-  m.caja.style.height = m.alto + 'px';
-  m.fichas.forEach((f, i) => { f.sitio = plano[i]; f.quieto = false; });
+  mudanza.grupos.forEach((g) => {
+    const plano = planoDepositos(g, g.fichas, definitivo);
+    // La página nunca se acorta mientras se mueven: si estás abajo del todo, daría un salto.
+    g.alto = Math.max(g.alto, plano.alto);
+    g.caja.style.height = g.alto + 'px';
+    g.fichas.forEach((f, i) => { f.sitio = plano[i]; f.quieto = false; });
+  });
   moverBucle();
 }
 
@@ -153,29 +186,35 @@ function moverBucle() {
 }
 
 function guardarMudanza() {
-  escribir(CLAVE_ORDEN, JSON.stringify(mezclarOrden(ordenGuardado(), mudanza.fichas.map((f) => f.id))));
+  escribir(CLAVE_ORDEN, JSON.stringify(mezclarOrden(ordenGuardado(), fichasMudanza().map((f) => f.id))));
 }
 
 // Los depósitos dejan la rejilla y pasan a colocarse con su posición exacta, sin que se note el cambio. No se crea ni se quita
 // ningún nodo: puede haber un dedo encima de uno.
 function empezarMudanza() {
   const m = mudanza;
-  if (m.activa || !m.caja.querySelector('.deposito')) return;
-  // Se miden antes de cerrar el que esté abierto: así salen de donde se ven y no de donde quedarían.
-  m.ancho = m.caja.clientWidth;
-  m.alto = m.caja.offsetHeight;
-  m.fichas = [...m.caja.querySelectorAll('.deposito')].map((el) => (
-    { el, id: el.dataset.deposito, ancho: el.dataset.ancho === 'si', x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, vx: 0, vy: 0, vw: 0 }));
-  m.alEmpezar();
-  m.fichas.forEach((f) => { f.h = f.el.offsetHeight; });
-  m.fichas.forEach((f, i) => {
+  if (m.activa || !m.grupos.some((g) => g.caja.querySelector('.deposito'))) return;
+  m.grupos.forEach((g) => {
+    const deslizado = g.caja.scrollLeft;   // la fila deja de deslizarse: cada uno sale de donde se ve
+    g.ancho = g.caja.clientWidth;
+    g.alto = g.altoFila = g.caja.offsetHeight;
+    g.fichas = [...g.caja.querySelectorAll('.deposito')].map((el) => ({ el, id: el.dataset.deposito, ancho: el.dataset.ancho === 'si',
+      x: el.offsetLeft - deslizado, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight, vx: 0, vy: 0, vw: 0 }));
+    if (g.fila && g.fichas.length) {
+      const [f] = g.fichas;
+      g.arriba = f.y;
+      g.escala = Math.min(1, ((g.ancho - 2 * MARGEN_FILA + HUECO_FILA) / COLUMNAS_FILA - HUECO_FILA) / f.w);
+      g.caja.style.setProperty('--escala', g.escala.toFixed(3));
+    }
+  });
+  fichasMudanza().forEach((f, i) => {
     f.el.style.height = f.h + 'px';
     f.el.style.setProperty('--fase', (-0.07 * (i % 5)).toFixed(2) + 's');   // que no tiemblen a la vez
     colocarFicha(f);
   });
   m.activa = true;
   m.saliendo = 0;
-  m.caja.classList.add('moviendo');
+  m.grupos.forEach((g) => g.caja.classList.add('moviendo'));
   document.body.classList.add('moviendo-depositos');
   darSitios();
 }
@@ -194,7 +233,7 @@ function terminarMudanza() {
   if (!m.activa || m.saliendo) return;
   dejarDeposito();
   m.saliendo = performance.now();
-  m.caja.classList.add('parando');
+  m.grupos.forEach((g) => g.caja.classList.add('parando'));
   document.body.classList.remove('moviendo-depositos');
   darSitios(true);
 }
@@ -208,25 +247,29 @@ function cortarMudanza(repintar = false) {
   m.bucle = 0;
   m.activa = false;
   m.saliendo = 0;
-  m.caja.classList.remove('moviendo', 'parando');
-  m.caja.style.height = '';
   document.body.classList.remove('moviendo-depositos');
-  m.fichas.forEach(({ el }) => {
-    el.style.width = el.style.height = el.style.transform = '';
-    el.classList.remove('encima');
+  m.grupos.forEach((g) => {
+    g.caja.classList.remove('moviendo', 'parando');
+    g.caja.style.height = '';
+    g.fichas.forEach(({ el }) => {
+      el.style.width = el.style.height = el.style.transform = '';
+      el.classList.remove('encima');
+    });
+    g.fichas = [];
+    g.caja.scrollLeft = 0;
   });
-  m.fichas = [];
   if (repintar) m.alTerminar();
 }
 
 function cogerDeposito(el, e) {
   const m = mudanza;
   empezarMudanza();
-  const f = m.fichas.find((x) => x.el === el);
-  if (!f) return;
-  const c = m.caja.getBoundingClientRect();
-  m.fichas.forEach((x) => x.el.classList.toggle('encima', x === f));
-  m.mano = { f, id: e.pointerId, x: e.clientX, y: e.clientY, inicioY: e.clientY, dx: e.clientX - c.left - f.x, dy: e.clientY - c.top - f.y,
+  const g = m.grupos.find((x) => x.fichas.some((f) => f.el === el));
+  if (!g) return;
+  const f = g.fichas.find((x) => x.el === el);
+  const c = g.caja.getBoundingClientRect();
+  fichasMudanza().forEach((x) => x.el.classList.toggle('encima', x === f));
+  m.mano = { f, g, id: e.pointerId, x: e.clientX, y: e.clientY, inicioY: e.clientY, dx: e.clientX - c.left - f.x, dy: e.clientY - c.top - f.y,
     arriba: false, abajo: false, prisa: 0, resto: 0, opcion: -1, desde: 0, cx: null, cy: null };
   el.classList.add('cogido');
   document.documentElement.classList.add('con-deposito');   // la página no se desliza sola con el dedo
@@ -243,9 +286,9 @@ function pegarAlDedo() {
 function dejarDeposito() {
   const m = mudanza;
   if (!m.mano) return;
-  const { f, x, y, dx, dy } = m.mano;
+  const { f, g, x, y, dx, dy } = m.mano;
   // De la pantalla a la página, en el mismo punto; desde ahí, el muelle lo lleva a su sitio.
-  const c = m.caja.getBoundingClientRect();
+  const c = g.caja.getBoundingClientRect();
   f.x = x - dx - c.left;
   f.y = y - dy - c.top;
   f.vx = f.vy = 0;
@@ -260,10 +303,10 @@ function dejarDeposito() {
   moverBucle();
 }
 
-// Prueba el que se lleva en cada sitio posible y se queda con el más cercano. El actual tiene 12 px de ventaja: sin vaivenes.
+// Prueba el que se lleva en cada sitio posible de su grupo y se queda con el más cercano. El actual tiene 12 px de ventaja: sin vaivenes.
 function buscarSitio(ahora, c) {
   const m = mudanza;
-  const { f } = m.mano;
+  const { f, g } = m.mano;
   const cx = m.mano.x - m.mano.dx - c.left + f.w / 2;
   const cy = m.mano.y - m.mano.dy - c.top + f.h / 2;
   const parado = m.mano.cx != null && Math.hypot(cx - m.mano.cx, cy - m.mano.cy) < 2;
@@ -271,11 +314,10 @@ function buscarSitio(ahora, c) {
   if (!parado) {
     m.mano.cx = cx;
     m.mano.cy = cy;
-    const i = m.fichas.indexOf(f);
-    const resto = m.fichas.filter((x) => x !== f);
+    const i = g.fichas.indexOf(f);
+    const resto = g.fichas.filter((x) => x !== f);
     const lejos = (k) => {
-      const lista = [...resto.slice(0, k), f, ...resto.slice(k)];
-      const p = planoDepositos(lista, lista.map((x) => x.ancho))[k];
+      const p = planoDepositos(g, [...resto.slice(0, k), f, ...resto.slice(k)], false)[k];
       return Math.hypot(p.x + p.w / 2 - cx, p.y + f.h / 2 - cy);
     };
     let mejor = i;
@@ -288,8 +330,8 @@ function buscarSitio(ahora, c) {
     if (mejor !== m.mano.opcion) { m.mano.opcion = mejor; m.mano.desde = ahora; return; }
   }
   if (ahora - m.mano.desde < MS_DUDA) return;
-  const resto = m.fichas.filter((x) => x !== f);
-  m.fichas = [...resto.slice(0, m.mano.opcion), f, ...resto.slice(m.mano.opcion)];
+  const resto = g.fichas.filter((x) => x !== f);
+  g.fichas = [...resto.slice(0, m.mano.opcion), f, ...resto.slice(m.mano.opcion)];
   m.mano.opcion = -1;
   darSitios();
 }
@@ -331,7 +373,7 @@ function cuadroMudanza(ahora) {
   if (m.mano) {
     pegarAlDedo();
     acompanar(dt);
-    buscarSitio(ahora, m.caja.getBoundingClientRect());
+    buscarSitio(ahora, m.mano.g.caja.getBoundingClientRect());
   }
 
   const pasos = Math.ceil(dt / 0.008);
@@ -339,7 +381,7 @@ function cuadroMudanza(ahora) {
   const dureza = menosMovimiento.matches ? 700 : MUELLE;
   const freno = menosMovimiento.matches ? 53 : FRENO;
   let moviendose = false;
-  m.fichas.forEach((f) => {
+  fichasMudanza().forEach((f) => {
     if (f.quieto || (m.mano && m.mano.f === f)) return;
     const { x, y, w } = f.sitio;
     for (let i = 0; i < pasos; i++) {
@@ -360,21 +402,23 @@ function cuadroMudanza(ahora) {
   if ((moviendose || m.mano || m.saliendo) && !m.bucle) m.bucle = requestAnimationFrame(cuadroMudanza);
 }
 
-/** Escucha la caja de los depósitos (una vez, al abrir la app). alEmpezar: ya medidos, antes de moverlos; alTerminar: ya en la rejilla. */
-function prepararMudanza(caja, alEmpezar, alTerminar) {
+/**
+ * Escucha los depósitos (una vez, al abrir la app). zona: lo que contiene los dos grupos; grupos: [{ caja, fila }]; alTerminar: ya en
+ * su sitio.
+ */
+function prepararMudanza(zona, grupos, alTerminar) {
   const m = mudanza;
-  m.caja = caja;
-  m.alEmpezar = alEmpezar;
+  m.grupos = grupos.map((g) => ({ ...g, fichas: [] }));
   m.alTerminar = alTerminar;
 
-  caja.addEventListener('pointerdown', (e) => {
+  zona.addEventListener('pointerdown', (e) => {
     const el = e.target.closest('.deposito');
-    if (m.mano || m.saliendo || !el || !e.isPrimary || e.button || e.target.closest('.deposito-dentro')) return;
+    if (m.mano || m.saliendo || !el || !e.isPrimary || e.button) return;
     if (m.activa) return cogerDeposito(el, e);   // ya en marcha: se coge al tocarlo
     let ultimo = e;
     const aviso = setTimeout(() => {
       el.classList.add('pulsado');
-      caja.classList.add('preparada');   // cada uno pasa a su propia capa antes de moverse, y no al empezar
+      zona.classList.add('preparada');   // cada uno pasa a su propia capa antes de moverse, y no al empezar
     }, 130);
     const espera = setTimeout(() => {
       soltar();
@@ -388,7 +432,7 @@ function prepararMudanza(caja, alEmpezar, alTerminar) {
       clearTimeout(aviso);
       clearTimeout(espera);
       el.classList.remove('pulsado');
-      caja.classList.remove('preparada');
+      zona.classList.remove('preparada');
       window.removeEventListener('pointermove', seguir);
       window.removeEventListener('pointerup', soltar);
       window.removeEventListener('pointercancel', soltar);
@@ -398,23 +442,25 @@ function prepararMudanza(caja, alEmpezar, alTerminar) {
     window.addEventListener('pointercancel', soltar);
   });
   // Con uno en la mano, el dedo lo mueve a él y no a la página.
-  caja.addEventListener('touchmove', (e) => { if (m.mano && e.cancelable) e.preventDefault(); }, { passive: false });
-  caja.addEventListener('contextmenu', (e) => e.preventDefault());
-  caja.addEventListener('click', (e) => {
+  zona.addEventListener('touchmove', (e) => { if (m.mano && e.cancelable) e.preventDefault(); }, { passive: false });
+  zona.addEventListener('contextmenu', (e) => e.preventDefault());
+  zona.addEventListener('click', (e) => {
     if (!m.sinToque && !m.activa) return;
     e.stopPropagation();
     e.preventDefault();
   }, true);
   // Con teclado: las flechas mueven el depósito que tiene el foco.
-  caja.addEventListener('keydown', (e) => {
+  zona.addEventListener('keydown', (e) => {
     const paso = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
-    const i = m.fichas.findIndex((f) => f.el.contains(e.target));
-    if (!m.activa || !paso || !m.fichas[i + paso] || i < 0) return;
+    const g = m.grupos.find((x) => x.fichas.some((f) => f.el.contains(e.target)));
+    if (!m.activa || !paso || !g) return;
+    const i = g.fichas.findIndex((f) => f.el.contains(e.target));
+    if (!g.fichas[i + paso]) return;
     e.preventDefault();
-    [m.fichas[i], m.fichas[i + paso]] = [m.fichas[i + paso], m.fichas[i]];
+    [g.fichas[i], g.fichas[i + paso]] = [g.fichas[i + paso], g.fichas[i]];
     darSitios();
     guardarMudanza();
-    $('mover-aviso').textContent = m.fichas[i + paso].el.dataset.nombre + ': posición ' + (i + paso + 1) + ' de ' + m.fichas.length;
+    $('mover-aviso').textContent = g.fichas[i + paso].el.dataset.nombre + ': posición ' + (i + paso + 1) + ' de ' + g.fichas.length;
   });
 
   window.addEventListener('pointermove', (e) => {
@@ -434,7 +480,7 @@ function prepararMudanza(caja, alEmpezar, alTerminar) {
 
 // Vuelve al orden de siempre (porDefecto), sin salir.
 function restablecerOrden(porDefecto) {
-  mudanza.fichas.sort((a, b) => porDefecto.indexOf(a.id) - porDefecto.indexOf(b.id));
+  mudanza.grupos.forEach((g) => g.fichas.sort((a, b) => porDefecto.indexOf(a.id) - porDefecto.indexOf(b.id)));
   darSitios();
   escribir(CLAVE_ORDEN, null);
 }
