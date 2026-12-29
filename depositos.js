@@ -72,7 +72,7 @@ function mezclarOrden(orden, ids) {
 }
 
 // Cuáles ocupan la fila entera: los que son anchos de por sí y, para que no quede un hueco, el último de cada tramo impar de
-// estrechos. Es la única regla de la rejilla: la usan el pintado y el arrastre.
+// estrechos. Es la única regla de la rejilla. Mientras se mueven, cada uno mide lo suyo y el hueco se ve, como en el iPhone.
 function anchosDepositos(items) {
   const r = items.map((x) => x.ancho);
   let tramo = 0;
@@ -87,52 +87,69 @@ function anchosDepositos(items) {
 /* ---------- Moverlos ---------- */
 
 /*
- * Como los widgets del iPhone: al mantener pulsado, todos tiemblan y el que se coge sale hacia el dedo. No hay animaciones
- * sueltas: mientras dura, un solo bucle calcula en cada fotograma dónde está cada depósito con un muelle hacia su sitio (tira más
- * cuanto más lejos está, y frena). Así un cambio de rumbo a medias no se nota: conserva la velocidad que llevaba.
+ * Como los widgets del iPhone: al mantener pulsado, todos tiemblan y el que se coge sale hacia el dedo.
+ *
+ * Para que vaya fluido en el móvil, cada cosa la mueve quien mejor lo hace:
+ *  - El temblor y el «salir hacia el dedo» son CSS sobre .deposito-cuerpo: los anima la gráfica, aunque el código esté ocupado.
+ *  - El que se lleva está fijo en la pantalla (position: fixed) y pegado al dedo: si la página se desliza, a él no le afecta.
+ *  - Los que se apartan van con un muelle hacia su sitio (tira más cuanto más lejos, y frena): cambiar de rumbo a medias no se nota
+ *    porque conserva la velocidad. Solo se calculan y se escriben los que se están moviendo.
+ *  - Nadie cambia de tamaño durante el arrastre: obligaría a recolocar los textos en cada fotograma.
  */
-const MUELLE = 300;            // dureza y freno: rápido y con un rebote apenas visible
+const MUELLE = 300;             // dureza y freno: rápido y con un rebote apenas visible
 const FRENO = 27;
-const ESCALA_COGIDO = 1.06;
-const HUECO_DEPOSITOS = 12;    // el mismo «gap» que la rejilla
-const MS_PULSAR = 430;         // para empezar; ya moviéndolos basta MS_PULSAR_DENTRO, y un gesto rápido sigue deslizando la página
-const MS_PULSAR_DENTRO = 110;
-const MS_DUDA = 70;            // el sitio nuevo tiene que mantenerse este rato: cruzar la pantalla no alborota a todos
+const HUECO_DEPOSITOS = 12;     // el mismo «gap» que la rejilla
+const MS_PULSAR = 430;          // para empezar; una vez en marcha, se cogen al tocarlos
+const MS_DUDA = 80;             // el sitio nuevo tiene que mantenerse este rato: cruzar la pantalla no alborota a todos
+const BORDE_PX = 96;            // cerca del borde de la pantalla, la página acompaña: despacio, y más rápido cuanto más cerca
+const DESLIZAR_MAX = 560;       // px por segundo
 const menosMovimiento = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
-const mudanza = { activa: false, saliendo: 0, fichas: [], mano: null, bucle: 0, ultimo: 0, temblor: 0, sinToque: false, caja: null, alEmpezar: null, alTerminar: null };
+const mudanza = { activa: false, saliendo: 0, fichas: [], mano: null, bucle: 0, ultimo: 0, sinToque: false, caja: null, alEmpezar: null, alTerminar: null };
 
 function depositosMoviendose() {
   return mudanza.activa;
 }
 
-// Dónde va cada uno si están en ese orden: la rejilla, en números.
-function planoDepositos(lista) {
-  const ancho = mudanza.caja.clientWidth;
+// Dónde va cada uno si están en ese orden: la rejilla, en números. enteros: quién ocupa la fila entera.
+function planoDepositos(lista, enteros) {
+  const ancho = mudanza.ancho;
   const medio = (ancho - HUECO_DEPOSITOS) / 2;
-  const enteros = anchosDepositos(lista);
   const r = [];
   let y = 0;
   for (let i = 0; i < lista.length;) {
+    const h = lista[i].h;
     if (enteros[i]) {
-      r.push({ x: 0, y, w: ancho, h: lista[i].h });
-      y += lista[i].h + HUECO_DEPOSITOS;
+      r.push({ x: 0, y, w: ancho });
+      y += h + HUECO_DEPOSITOS;
       i += 1;
     } else {
-      const h = Math.max(lista[i].h, lista[i + 1].h);
-      r.push({ x: 0, y, w: medio, h }, { x: medio + HUECO_DEPOSITOS, y, w: medio, h });
-      y += h + HUECO_DEPOSITOS;
-      i += 2;
+      const pareja = i + 1 < lista.length && !enteros[i + 1];
+      r.push({ x: 0, y, w: medio });
+      if (pareja) r.push({ x: medio + HUECO_DEPOSITOS, y, w: medio });
+      y += (pareja ? Math.max(h, lista[i + 1].h) : h) + HUECO_DEPOSITOS;
+      i += pareja ? 2 : 1;
     }
   }
   r.alto = Math.max(0, y - HUECO_DEPOSITOS);
   return r;
 }
 
-function darSitios() {
-  const plano = planoDepositos(mudanza.fichas);
-  mudanza.caja.style.height = plano.alto + 'px';
-  mudanza.fichas.forEach((f, i) => { f.sitio = plano[i]; });
+// definitivo: con la regla de la rejilla (al terminar); si no, cada uno con su tamaño.
+function darSitios(definitivo = false) {
+  const m = mudanza;
+  const plano = planoDepositos(m.fichas, definitivo ? anchosDepositos(m.fichas) : m.fichas.map((f) => f.ancho));
+  // La página nunca se acorta mientras se mueven: si estás abajo del todo, daría un salto.
+  m.alto = Math.max(m.alto, plano.alto);
+  m.caja.style.height = m.alto + 'px';
+  m.fichas.forEach((f, i) => { f.sitio = plano[i]; f.quieto = false; });
+  moverBucle();
+}
+
+function moverBucle() {
+  if (mudanza.bucle) return;
+  mudanza.ultimo = 0;
+  mudanza.bucle = requestAnimationFrame(cuadroMudanza);
 }
 
 function guardarMudanza() {
@@ -144,33 +161,42 @@ function guardarMudanza() {
 function empezarMudanza() {
   const m = mudanza;
   if (m.activa || !m.caja.querySelector('.deposito')) return;
+  // Se miden antes de cerrar el que esté abierto: así salen de donde se ven y no de donde quedarían.
+  m.ancho = m.caja.clientWidth;
+  m.alto = m.caja.offsetHeight;
+  m.fichas = [...m.caja.querySelectorAll('.deposito')].map((el) => (
+    { el, id: el.dataset.deposito, ancho: el.dataset.ancho === 'si', x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, vx: 0, vy: 0, vw: 0 }));
   m.alEmpezar();
-  m.fichas = [...m.caja.querySelectorAll('.deposito')].map((el, i) => {
-    el.classList.remove('pulsado');
-    return { el, id: el.dataset.deposito, ancho: el.dataset.ancho === 'si', fase: i * 2.4,
-      x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight, vx: 0, vy: 0, vw: 0, s: 1, vs: 0, a: 0, va: 0 };
-  });
-  m.fichas.forEach((f) => {
-    f.el.style.width = f.w + 'px';
+  m.fichas.forEach((f) => { f.h = f.el.offsetHeight; });
+  m.fichas.forEach((f, i) => {
     f.el.style.height = f.h + 'px';
-    f.el.style.transform = 'translate3d(' + f.x + 'px,' + f.y + 'px,0)';
+    f.el.style.setProperty('--fase', (-0.07 * (i % 5)).toFixed(2) + 's');   // que no tiemblen a la vez
+    colocarFicha(f);
   });
   m.activa = true;
   m.saliendo = 0;
   m.caja.classList.add('moviendo');
   document.body.classList.add('moviendo-depositos');
   darSitios();
-  m.ultimo = performance.now();
-  m.bucle = requestAnimationFrame(cuadroMudanza);
 }
 
-// Se para el temblor y, cuando todos han llegado, vuelve la rejilla.
+function colocarFicha(f) {
+  if (f.puesto !== f.w) {
+    f.puesto = f.w;
+    f.el.style.width = f.w + 'px';
+  }
+  f.el.style.transform = 'translate3d(' + f.x.toFixed(2) + 'px,' + f.y.toFixed(2) + 'px,0)';
+}
+
+// Se para el temblor, cada uno recupera su ancho en la rejilla y, cuando han llegado, vuelve la página normal.
 function terminarMudanza() {
   const m = mudanza;
   if (!m.activa || m.saliendo) return;
   dejarDeposito();
   m.saliendo = performance.now();
+  m.caja.classList.add('parando');
   document.body.classList.remove('moviendo-depositos');
+  darSitios(true);
 }
 
 // Sin esperar a nadie: al cambiar de pestaña o de mes.
@@ -179,13 +205,16 @@ function cortarMudanza(repintar = false) {
   if (!m.activa) return;
   dejarDeposito();
   cancelAnimationFrame(m.bucle);
+  m.bucle = 0;
   m.activa = false;
   m.saliendo = 0;
-  m.temblor = 0;
-  m.caja.classList.remove('moviendo');
+  m.caja.classList.remove('moviendo', 'parando');
   m.caja.style.height = '';
   document.body.classList.remove('moviendo-depositos');
-  m.fichas.forEach(({ el }) => { el.style.width = el.style.height = el.style.transform = el.style.zIndex = ''; });
+  m.fichas.forEach(({ el }) => {
+    el.style.width = el.style.height = el.style.transform = '';
+    el.classList.remove('encima');
+  });
   m.fichas = [];
   if (repintar) m.alTerminar();
 }
@@ -196,46 +225,94 @@ function cogerDeposito(el, e) {
   const f = m.fichas.find((x) => x.el === el);
   if (!f) return;
   const c = m.caja.getBoundingClientRect();
-  m.mano = { f, id: e.pointerId, x: e.clientX, y: e.clientY, dx: e.clientX - c.left - f.x, dy: e.clientY - c.top - f.y, opcion: -1, desde: 0 };
-  m.fichas.forEach((x) => { x.el.style.zIndex = x === f ? 2 : 1; });
+  m.fichas.forEach((x) => x.el.classList.toggle('encima', x === f));
+  m.mano = { f, id: e.pointerId, x: e.clientX, y: e.clientY, inicioY: e.clientY, dx: e.clientX - c.left - f.x, dy: e.clientY - c.top - f.y,
+    arriba: false, abajo: false, prisa: 0, resto: 0, opcion: -1, desde: 0, cx: null, cy: null };
   el.classList.add('cogido');
+  document.documentElement.classList.add('con-deposito');   // la página no se desliza sola con el dedo
+  pegarAlDedo();
+  moverBucle();
+}
+
+// Fijo en la pantalla, exactamente bajo el dedo.
+function pegarAlDedo() {
+  const { f, x, y, dx, dy } = mudanza.mano;
+  f.el.style.transform = 'translate3d(' + (x - dx).toFixed(1) + 'px,' + (y - dy).toFixed(1) + 'px,0)';
 }
 
 function dejarDeposito() {
   const m = mudanza;
   if (!m.mano) return;
-  m.mano.f.el.classList.remove('cogido');
+  const { f, x, y, dx, dy } = m.mano;
+  // De la pantalla a la página, en el mismo punto; desde ahí, el muelle lo lleva a su sitio.
+  const c = m.caja.getBoundingClientRect();
+  f.x = x - dx - c.left;
+  f.y = y - dy - c.top;
+  f.vx = f.vy = 0;
+  f.quieto = false;
+  f.el.classList.remove('cogido');
+  colocarFicha(f);
+  document.documentElement.classList.remove('con-deposito');
   m.mano = null;
   guardarMudanza();
   m.sinToque = true;   // el toque que acaba de soltarlo no abre nada ni termina la mudanza
   setTimeout(() => { m.sinToque = false; }, 80);
+  moverBucle();
 }
 
-// Prueba el que se lleva en cada sitio posible y se queda con el más cercano. El actual tiene 10 px de ventaja: sin vaivenes.
-function buscarSitio(ahora) {
+// Prueba el que se lleva en cada sitio posible y se queda con el más cercano. El actual tiene 12 px de ventaja: sin vaivenes.
+function buscarSitio(ahora, c) {
   const m = mudanza;
   const { f } = m.mano;
-  const i = m.fichas.indexOf(f);
-  const resto = m.fichas.filter((x) => x !== f);
-  const cx = f.x + f.w / 2;
-  const cy = f.y + f.h / 2;
-  const con = (k) => [...resto.slice(0, k), f, ...resto.slice(k)];
-  const lejos = (k) => {
-    const p = planoDepositos(con(k))[k];
-    return Math.hypot(p.x + p.w / 2 - cx, p.y + p.h / 2 - cy);
-  };
-  let mejor = i;
-  let distancia = lejos(i) - 10;
-  for (let k = 0; k <= resto.length; k++) {
-    const d = k === i ? Infinity : lejos(k);
-    if (d < distancia) { distancia = d; mejor = k; }
+  const cx = m.mano.x - m.mano.dx - c.left + f.w / 2;
+  const cy = m.mano.y - m.mano.dy - c.top + f.h / 2;
+  const parado = m.mano.cx != null && Math.hypot(cx - m.mano.cx, cy - m.mano.cy) < 2;
+  if (parado && m.mano.opcion < 0) return;   // el dedo no se ha movido: nada que decidir
+  if (!parado) {
+    m.mano.cx = cx;
+    m.mano.cy = cy;
+    const i = m.fichas.indexOf(f);
+    const resto = m.fichas.filter((x) => x !== f);
+    const lejos = (k) => {
+      const lista = [...resto.slice(0, k), f, ...resto.slice(k)];
+      const p = planoDepositos(lista, lista.map((x) => x.ancho))[k];
+      return Math.hypot(p.x + p.w / 2 - cx, p.y + f.h / 2 - cy);
+    };
+    let mejor = i;
+    let distancia = lejos(i) - 12;
+    for (let k = 0; k <= resto.length; k++) {
+      const d = k === i ? Infinity : lejos(k);
+      if (d < distancia) { distancia = d; mejor = k; }
+    }
+    if (mejor === i) { m.mano.opcion = -1; return; }
+    if (mejor !== m.mano.opcion) { m.mano.opcion = mejor; m.mano.desde = ahora; return; }
   }
-  if (mejor === i) { m.mano.opcion = -1; return; }
-  if (mejor !== m.mano.opcion) { m.mano.opcion = mejor; m.mano.desde = ahora; return; }
   if (ahora - m.mano.desde < MS_DUDA) return;
-  m.fichas = con(mejor);
+  const resto = m.fichas.filter((x) => x !== f);
+  m.fichas = [...resto.slice(0, m.mano.opcion), f, ...resto.slice(m.mano.opcion)];
   m.mano.opcion = -1;
   darSitios();
+}
+
+// Con el dedo cerca del borde, la página se desliza: arranca poco a poco y se para igual. Si se cogió ya cerca del borde, no hasta
+// que el dedo vaya hacia él: coger un depósito no puede mover la página.
+function acompanar(dt) {
+  const { mano } = mudanza;
+  const altura = window.innerHeight;
+  const arriba = Math.max(0, BORDE_PX - mano.y) / BORDE_PX;
+  const abajo = Math.max(0, mano.y - (altura - BORDE_PX - 40)) / BORDE_PX;   // la barra de «Listo» queda en medio
+  if (!arriba || mano.y < mano.inicioY - 24) mano.arriba = true;
+  if (!abajo || mano.y > mano.inicioY + 24) mano.abajo = true;
+  const parte = arriba && mano.arriba ? -Math.min(1, arriba) : abajo && mano.abajo ? Math.min(1, abajo) : 0;
+  const meta = Math.sign(parte) * parte * parte * DESLIZAR_MAX;
+  mano.prisa += (meta - mano.prisa) * Math.min(1, dt * 6);
+  if (Math.abs(mano.prisa) < 4) { mano.prisa = 0; mano.resto = 0; return; }
+  // Píxeles enteros: el iPhone redondea los decimales, y se vería a saltitos.
+  mano.resto += mano.prisa * dt;
+  const px = Math.trunc(mano.resto);
+  if (!px) return;
+  mano.resto -= px;
+  window.scrollBy(0, px);
 }
 
 // Un paso del muelle: la velocidad cambia con lo que falta por llegar y se frena; la posición, con la velocidad.
@@ -244,67 +321,46 @@ function avanzar(o, valor, velocidad, meta, dureza, freno, dt) {
   o[valor] += o[velocidad] * dt;
 }
 
+// Un fotograma. El bucle solo vive mientras algo se mueve: con todos quietos, el temblor sigue por su cuenta (CSS).
 function cuadroMudanza(ahora) {
   const m = mudanza;
-  const dt = Math.min(0.034, Math.max(0.001, (ahora - m.ultimo) / 1000));
-  const calma = menosMovimiento.matches;
-  const c = m.caja.getBoundingClientRect();
+  const dt = m.ultimo ? Math.min(0.034, Math.max(0.001, (ahora - m.ultimo) / 1000)) : 1 / 60;
   m.ultimo = ahora;
-  m.temblor += ((m.saliendo || calma ? 0 : 1) - m.temblor) * Math.min(1, dt * 9);
+  m.bucle = 0;
 
   if (m.mano) {
-    const { f } = m.mano;
-    const arriba = 110 - m.mano.y;
-    const abajo = m.mano.y - (window.innerHeight - 130);
-    const empuje = arriba > 0 ? -arriba : Math.max(0, abajo);
-    if (empuje) window.scrollBy(0, Math.max(-900, Math.min(900, empuje * 11)) * dt);   // cerca del borde, la página acompaña
-    const pegado = Math.min(1, dt * 34);   // casi pegado al dedo: solo le quita el temblor
-    const antes = { x: f.x, y: f.y };
-    f.x += (m.mano.x - c.left - m.mano.dx - f.x) * pegado;
-    f.y += (m.mano.y - c.top - m.mano.dy - f.y) * pegado;
-    f.vx += ((f.x - antes.x) / dt - f.vx) * 0.35;   // al soltarlo, sigue con la velocidad que llevaba
-    f.vy += ((f.y - antes.y) / dt - f.vy) * 0.35;
-    buscarSitio(ahora);
+    pegarAlDedo();
+    acompanar(dt);
+    buscarSitio(ahora, m.caja.getBoundingClientRect());
   }
 
   const pasos = Math.ceil(dt / 0.008);
   const h = dt / pasos;
-  const dureza = calma ? 700 : MUELLE;
-  const freno = calma ? 53 : FRENO;
-  let quietos = true;
+  const dureza = menosMovimiento.matches ? 700 : MUELLE;
+  const freno = menosMovimiento.matches ? 53 : FRENO;
+  let moviendose = false;
   m.fichas.forEach((f) => {
-    const cogido = !!m.mano && m.mano.f === f;
-    const escala = cogido ? ESCALA_COGIDO : 1;
-    const giro = cogido && !calma ? Math.max(-6, Math.min(6, f.vx * 0.0032)) : 0;
+    if (f.quieto || (m.mano && m.mano.f === f)) return;
+    const { x, y, w } = f.sitio;
     for (let i = 0; i < pasos; i++) {
-      if (!cogido) {
-        avanzar(f, 'x', 'vx', f.sitio.x, dureza, freno, h);
-        avanzar(f, 'y', 'vy', f.sitio.y, dureza, freno, h);
-        avanzar(f, 'w', 'vw', f.sitio.w, dureza, 2 * Math.sqrt(dureza), h);
-      }
-      avanzar(f, 's', 'vs', escala, 380, calma ? 39 : 24, h);
-      avanzar(f, 'a', 'va', giro, 170, 17, h);
+      avanzar(f, 'x', 'vx', x, dureza, freno, h);
+      avanzar(f, 'y', 'vy', y, dureza, freno, h);
+      if (f.w !== w) avanzar(f, 'w', 'vw', w, dureza, 2 * Math.sqrt(dureza), h);
     }
-    const falta = Math.hypot(f.x - f.sitio.x, f.y - f.sitio.y);
-    if (!cogido && (falta > 0.4 || Math.abs(f.w - f.sitio.w) > 0.4 || Math.abs(f.s - 1) > 0.002)) quietos = false;
-
-    // Los grandes tiemblan menos: con el mismo giro, sus bordes se moverían más.
-    const giroTemblor = cogido ? 0 : Math.sin(ahora * 0.023 + f.fase) * (0.35 + 0.75 * Math.min(1, 172 / f.w)) * m.temblor;
-    const saltoTemblor = cogido ? 0 : Math.cos(ahora * 0.019 + f.fase * 1.7) * 0.5 * m.temblor;
-    const w = Math.round(f.w * 10) / 10;
-    if (w !== f.puesto) {
-      f.puesto = w;
-      f.el.style.width = w + 'px';
+    if (Math.abs(f.x - x) + Math.abs(f.y - y) + Math.abs(f.w - w) < 0.5 && Math.abs(f.vx) + Math.abs(f.vy) < 8) {
+      Object.assign(f, { x, y, w, vx: 0, vy: 0, vw: 0, quieto: true });
+      f.el.classList.remove('encima');
+    } else {
+      moviendose = true;
     }
-    f.el.style.transform = 'translate3d(' + f.x.toFixed(2) + 'px,' + (f.y + saltoTemblor).toFixed(2) + 'px,0) rotate(' +
-      (f.a + giroTemblor).toFixed(3) + 'deg) scale(' + f.s.toFixed(4) + ')';
+    colocarFicha(f);
   });
 
-  if (m.saliendo && ((quietos && m.temblor < 0.03) || ahora - m.saliendo > 900)) return cortarMudanza(true);
-  m.bucle = requestAnimationFrame(cuadroMudanza);
+  if (m.saliendo && (!moviendose || ahora - m.saliendo > 900)) return cortarMudanza(true);
+  if ((moviendose || m.mano || m.saliendo) && !m.bucle) m.bucle = requestAnimationFrame(cuadroMudanza);
 }
 
-/** Escucha la caja de los depósitos (una vez, al abrir la app). alEmpezar: antes de medirlos; alTerminar: ya en la rejilla. */
+/** Escucha la caja de los depósitos (una vez, al abrir la app). alEmpezar: ya medidos, antes de moverlos; alTerminar: ya en la rejilla. */
 function prepararMudanza(caja, alEmpezar, alTerminar) {
   const m = mudanza;
   m.caja = caja;
@@ -314,21 +370,25 @@ function prepararMudanza(caja, alEmpezar, alTerminar) {
   caja.addEventListener('pointerdown', (e) => {
     const el = e.target.closest('.deposito');
     if (m.mano || m.saliendo || !el || !e.isPrimary || e.button || e.target.closest('.deposito-dentro')) return;
+    if (m.activa) return cogerDeposito(el, e);   // ya en marcha: se coge al tocarlo
     let ultimo = e;
-    const aviso = m.activa ? 0 : setTimeout(() => el.classList.add('pulsado'), 130);
+    const aviso = setTimeout(() => {
+      el.classList.add('pulsado');
+      caja.classList.add('preparada');   // cada uno pasa a su propia capa antes de moverse, y no al empezar
+    }, 130);
     const espera = setTimeout(() => {
       soltar();
       cogerDeposito(el, ultimo);
-    }, m.activa ? MS_PULSAR_DENTRO : MS_PULSAR);
+    }, MS_PULSAR);
     const seguir = (x) => {
       ultimo = x;
-      const libre = m.activa && x.pointerType === 'mouse';   // con ratón, la rueda ya desliza la página
-      if (!libre && Math.hypot(x.clientX - e.clientX, x.clientY - e.clientY) > 9) soltar();
+      if (Math.hypot(x.clientX - e.clientX, x.clientY - e.clientY) > 9) soltar();
     };
     const soltar = () => {
       clearTimeout(aviso);
       clearTimeout(espera);
       el.classList.remove('pulsado');
+      caja.classList.remove('preparada');
       window.removeEventListener('pointermove', seguir);
       window.removeEventListener('pointerup', soltar);
       window.removeEventListener('pointercancel', soltar);

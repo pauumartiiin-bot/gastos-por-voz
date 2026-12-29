@@ -4,6 +4,19 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
+**Arreglo de la fase 29: arrastre y carga (v2.23.1, 29 dic 2026) — en pruebas en el iPhone.** `?v=` 7.28.0. Visto por Pau en el iPhone: el arrastre iba a tirones,
+la pantalla subía o bajaba sola y «Mes» salía roto al cargar. Causas, medidas en local contra la versión anterior:
+- **La página se deslizaba sola** al coger un depósito de la parte baja, sin mover el dedo (472 px en 1,4 s). Ahora solo si el dedo va hacia el borde, arrancando
+  poco a poco, y en píxeles enteros (iOS redondea los decimales).
+- **«Actualizando…» ocupaba una línea** en la cabecera: al salir y quitarse movía toda la página 38 px, también a mitad de un arrastre. Ahora va en la línea del
+  título, sin ocupar sitio, en las tres pestañas.
+- **El depósito iba por detrás del dedo** (hasta 86 px): dependía de la posición de la página. Ahora está fijo en la pantalla (0,1 px).
+- **Demasiado trabajo por fotograma:** el temblor lo escribía el código para todos. Ahora es CSS (`.deposito-cuerpo`), solo se calculan los que se mueven y nadie
+  cambia de ancho hasta «Listo» (el hueco se ve, como en el iPhone). La mitad de tiempo de código y de estilos en el mismo arrastre.
+- **El gesto nativo de deslizar competía con el arrastre.** Moviendo depósitos, tocar uno lo coge al momento; la página se desliza por los márgenes o llevando uno al borde.
+- **Primera carga:** siluetas en Mes, Ahorro y Mis registros (`sin-datos`, `.hueco`) en lugar de guiones y cajas vacías; el botón «Mover depósitos» no sale hasta que hay.
+Las pruebas de la maqueta no lo vieron porque comprobaban el resultado (orden, sin huecos) y no el recorrido: ahora se mide cada fotograma.
+
 **Fase 29 — Depósitos en «Mes» y paleta «Lavanda clara» (v2.23) — en pruebas.** `?v=` 7.27.0. Elegido por Pau y su pareja entre maquetas (29 dic 2026):
 cuatro diseños → «Depósitos»; tres paletas → «Lavanda clara»; dos movimientos → «Como el iPhone». Solo cambia la app: ni la hoja, ni Apps Script, ni la API.
 - **Depósitos.** Agua = gastado / total de la categoría si tiene presupuesto (desbordado si te pasas); si no, pagado / total. La cifra es lo

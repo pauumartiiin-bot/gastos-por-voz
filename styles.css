@@ -89,6 +89,7 @@
 
 html, body { margin: 0; }
 html { background: var(--fondo); }
+html:has(body.con-agua) { background: var(--hondo); }   /* la franja del reloj del iPhone, del color del agua */
 
 /* Que se comporte como una app, no como una web: sin zoom por doble toque ni pellizco,
    sin rebote elástico y sin seleccionar texto o abrir menús al mantener pulsado un botón. */
@@ -268,6 +269,20 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 .estado { margin: 0; min-height: 20px; font-size: 14px; text-align: center; color: var(--secundario); }
 .estado.error { color: var(--error); font-weight: 600; }
+/* «Cargando…» y «Actualizando…», en la línea del título: si ocuparan sitio, toda la página bajaría y volvería a subir */
+#estado-mes:not(.error), #estado-ahorro:not(.error), #estado-registros:not(.error) {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 38px);
+  left: 116px;
+  right: 80px;
+  min-height: 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#estado-mes:not(.error), #estado-ahorro:not(.error) { top: calc(env(safe-area-inset-top) + 44px); }   /* su caja empieza un poco más arriba */
 .con-marea .estado { color: var(--sobre-agua); }
 .con-marea .estado.error { color: var(--sobre-agua-error); }
 .grabar .estado { font-size: 16px; font-weight: 600; }
@@ -717,17 +732,21 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
   --agua-atras: color-mix(in oklab, var(--tono) 50%, #FFFFFF);
   --agua-delante: var(--tono);
   position: relative;
+  scroll-margin: 20px 0 110px;
+}
+.deposito-cuerpo {
+  position: relative;
   isolation: isolate;
   overflow: hidden;
+  height: 100%;
   container-type: inline-size;
-  scroll-margin: 20px 0 110px;
   border: 1px solid var(--filo);
   border-radius: 26px;
   background: var(--solido);
   box-shadow: var(--sombra-tarjeta);
 }
 .deposito.entero { grid-column: 1 / -1; }
-.deposito.lleno { background: var(--agua-delante); }
+.deposito.lleno .deposito-cuerpo { background: var(--agua-delante); }
 .deposito.lleno .agua { visibility: hidden; }   /* sin borde de ola: te has pasado, o está abierto */
 .deposito-boton {
   width: 100%;
@@ -746,7 +765,7 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .deposito-nombre > span:last-child { min-width: 0; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
 .deposito-inicial { flex: none; width: 21px; height: 21px; display: grid; place-items: center; border: 1.9px solid currentColor; border-radius: 50%; font-size: 12px; font-weight: 800; }
 .deposito-nombre svg { flex: none; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-/* La cifra crece con el ancho del depósito: al moverlo cambia poco a poco, no a saltos */
+/* La cifra crece con el ancho del depósito */
 .deposito-pie strong { display: block; font-size: clamp(24px, 9cqw, 32px); font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .deposito-nota { display: block; font-size: 13px; }
 .deposito.pasado .deposito-nota { font-weight: 700; color: var(--error); }
@@ -796,14 +815,27 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 
 /* ---------- Mover los depósitos (depositos.js) ---------- */
 
-.deposito > button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-.deposito.pulsado { transform: scale(0.965); transition: transform 0.28s cubic-bezier(0.3, 0, 0.2, 1); }
+.deposito-boton { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.deposito-cuerpo { transition: transform 0.26s cubic-bezier(0.3, 0, 0.2, 1); }
+.deposito.pulsado .deposito-cuerpo { transform: scale(0.965); }
+.preparada .deposito { will-change: transform; }
 .depositos.moviendo { display: block; }
-.moviendo .deposito { position: absolute; left: 0; top: 0; contain: layout style; will-change: transform; cursor: grab; transition: box-shadow 0.25s; }
-.moviendo .deposito > button { height: 100%; min-height: 100%; cursor: inherit; }
+/* Aquí el dedo mueve depósitos: la página se desliza por los márgenes, o llevando uno al borde */
+.moviendo .deposito { position: absolute; left: 0; top: 0; z-index: 1; will-change: transform; touch-action: none; cursor: grab; }
+.moviendo .deposito.encima { z-index: 2; }
+.moviendo .deposito.cogido { position: fixed; cursor: grabbing; }
+.moviendo .deposito-boton { height: 100%; min-height: 100%; cursor: inherit; }
 .moviendo .marcas { opacity: 0; }
-.moviendo .deposito.cogido { cursor: grabbing; box-shadow: 0 34px 50px -14px rgba(40, 20, 90, 0.55), 0 8px 18px -8px rgba(40, 20, 90, 0.35); }
-[data-tema="oscuro"] .moviendo .deposito.cogido { box-shadow: 0 34px 54px -10px #000, 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.con-deposito { overflow: hidden; }
+/* El temblor lo anima la gráfica: no depende de lo ocupado que esté el código. Los anchos giran menos: sus bordes se mueven más */
+.moviendo:not(.parando) .deposito:not(.cogido) .deposito-cuerpo { animation: temblor 0.13s ease-in-out var(--fase, 0s) infinite alternate; }
+.moviendo:not(.parando) .deposito[data-ancho="si"]:not(.cogido) .deposito-cuerpo { --giro: 0.38deg; }
+@keyframes temblor { from { transform: rotate(calc(-1 * var(--giro, 0.85deg))); } to { transform: rotate(var(--giro, 0.85deg)); } }
+.moviendo .cogido .deposito-cuerpo { transform: scale(1.06); box-shadow: 0 34px 50px -14px rgba(40, 20, 90, 0.55), 0 8px 18px -8px rgba(40, 20, 90, 0.35); }
+[data-tema="oscuro"] .moviendo .cogido .deposito-cuerpo { box-shadow: 0 34px 54px -10px #000, 0 0 0 1px rgba(255, 255, 255, 0.25); }
+/* Desenfocar el fondo mientras todo se mueve cuesta mucho y no se nota */
+.moviendo-depositos .con-marea *, .moviendo-depositos .mando-mover, .moviendo-depositos .icono-btn { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.moviendo-depositos .mando-mover { background: var(--solido); }
 #mover-depositos { flex: none; }
 #vista-mes .con-marea, #mover-depositos, .barra { transition: opacity 0.3s, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
 .moviendo-depositos #vista-mes .con-marea { opacity: 0.5; }
@@ -841,8 +873,8 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .solo-lector { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 /* Con «Reducir movimiento» no tiemblan: se marcan con un borde */
 @media (prefers-reduced-motion: reduce) {
-  .deposito.pulsado, .mando-mover, .barra { transition: none; }
-  .moviendo .deposito { outline: 2px dashed var(--primario); outline-offset: -2px; }
+  .deposito-cuerpo, .mando-mover, .barra { transition: none; }
+  .moviendo:not(.parando) .deposito:not(.cogido) .deposito-cuerpo { animation: none; outline: 2px dashed var(--primario); outline-offset: -2px; }
 }
 
 /* ---------- Panel que sube desde abajo (fase 29) ---------- */
@@ -883,3 +915,26 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .panel-cifras dd { margin: 1px 0 0; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
 html:has(.panel[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .panel { transition: none; } }
+
+/* ---------- Siluetas de la primera carga ---------- */
+
+.hueco { border-radius: 20px; background: color-mix(in srgb, var(--texto) 9%, transparent); animation: respirar 1.3s ease-in-out infinite alternate; }
+.hueco-deposito { min-height: 138px; border-radius: 26px; background: var(--solido); }
+.hueco-deposito:first-child { min-height: 148px; }
+.hueco-deposito.entero { grid-column: 1 / -1; }
+.hueco-tarjeta { height: 84px; }
+.hueco-linea { height: 16px; border-radius: 8px; }
+.hueco-linea:first-child { width: 55%; }
+.hueco-linea:last-child { width: 35%; }
+@keyframes respirar { from { opacity: 0.55; } to { opacity: 1; } }
+.sin-datos #mover-depositos { display: none; }
+.sin-datos .mes-titulo p:empty { display: block; min-height: 18px; }   /* el hueco de «nómina de…» */
+/* Las cifras, como barras: sin guiones que parecen un error */
+.sin-datos .mes-restante dd, .sin-datos .ahorro-total, .sin-datos .mes-cifras dd, .sin-datos .ahorro-desglose dd { position: relative; color: transparent; }
+.sin-datos .mes-cifras dd *, .sin-datos .mes-cifras dd *::after { color: transparent; }
+.sin-datos .mes-restante dd::before, .sin-datos .ahorro-total::before, .sin-datos .mes-cifras dd::before, .sin-datos .ahorro-desglose dd::before {
+  content: ""; position: absolute; top: 18%; left: 0; width: 62px; height: 64%; border-radius: 8px; background: color-mix(in srgb, var(--sobre-agua) 20%, transparent); }
+.sin-datos .mes-restante dd::before, .sin-datos .ahorro-total::before { left: 50%; width: 210px; margin-left: -105px; border-radius: 16px; }
+.sin-datos .mes-ahorro dd { width: 62px; }
+.sin-datos:has(.estado.error) .hueco { animation: none; }
+@media (prefers-reduced-motion: reduce) { .hueco { animation: none; } }
