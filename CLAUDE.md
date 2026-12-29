@@ -120,6 +120,7 @@ Reglas:
 index.html              página: token, crear (dictar → vista previa → guardar / corregir / deshacer, y nuevo gasto, ingreso o categoría), mes, ahorro, mis registros, ajustes
 styles.css              estilos; colores como variables CSS para tema claro y oscuro
 tema.js                 elige el tema antes de pintar (aparte por la CSP)
+depositos.js            depósitos de «Mes» (fase 29): icono y tono, orden (`gastos_orden_depositos`) y movimiento; se carga antes que app.js
 app.js                  lógica del cliente (tema, vistas, detección de silencio, llamadas a la API)
 config.js               URL del endpoint de Apps Script (no secreta)
 manifest.webmanifest    para instalarla como app (display: standalone)
@@ -152,12 +153,16 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
 ```
 
 ## Diseño (fase 6.3)
+- **Depósitos en «Mes» (fase 29).** Cada categoría y el ahorro son depósitos; el nivel del agua es un dato. `anchosDepositos` es la
+  única regla de la rejilla (la usan el pintado y el arrastre). Mientras se mueven o se edita, la lista no se repinta
+  (`repintarMesPendiente`). Los editores de «Mes» van en el panel `#panel` (`abrirPanel`).
 - **Diseño «agua y cristal» (fase 25).** Lo que flota es de cristal (panel de cifras, primera tarjeta, barra y avisos) y lo que
   se pulsa tiene relieve. El agua de la cabecera es un dato (`nivelar()` en `app.js`): en «Mes», restante / ingreso (en negativo,
   sin agua); en «Ahorro», el progreso del objetivo (sin objetivo, un nivel fijo); en «Crear», fijo.
 - Solo se desenfoca (`backdrop-filter`) lo que pasa por encima de algo: hacerlo en todas las tarjetas frena el móvil y no se nota.
 - Al cambiar un color, comprobar el contraste (4,5 o más) sobre el agua, sobre el panel y sobre las tarjetas, en claro y en oscuro.
-- Paleta "Lavanda y ciruela". Claro: fondo `#EBE5E9`, principal `#5A4A8C`, acento `#8C3A55`, agua `#2C2050` → `#87395A`.
+- Paleta "Lavanda y ciruela". Claro («Lavanda clara», fase 29): fondo `#F6F3FC`, principal `#6650B0`, acento `#A8436A`,
+  agua `#EAE3FC` → `#B09DEA`; el texto sobre el agua es oscuro (`--sobre-agua`).
   Oscuro: fondo `#1E1929`, principal `#A99BE0`, acento `#E28AA5`, agua `#17102C` → `#652B45`.
   Todos los colores viven como variables en `styles.css` (`:root` y `:root[data-tema="oscuro"]`); no se
   escriben colores sueltos en el HTML ni en el JS.
@@ -174,7 +179,7 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
   deshace la última acción). Se oculta a los 8 s (`MS_NOTIFICACION`) o al deslizarla hacia abajo (fase 18.1).
 
 ## Estado actual
-Versión 2.22 (fase 28, «Por revisar»), en pruebas. Falta probar el micrófono en el iPhone con la política de contenido.
+Versión 2.23 (fase 29, depósitos en «Mes»), en pruebas en el iPhone; la 2.22 (fase 28, «Por revisar») también. Falta probar el micrófono en el iPhone con la política de contenido.
 Falta también la fase 28 con el banco real, y medir cuánto tarda en salir una compra (fase 27).
 Las decisiones y las pruebas de cada fase están en `docs/HISTORIAL.md`: cuando aquí pone «Fase N», es allí. Antes de cambiar
 una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la versión y lo pendiente.
@@ -182,7 +187,7 @@ una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la ver
 ## Forma de trabajar
 - Antes de escribir código, presentar un plan breve y esperar confirmación.
 - Commits pequeños con mensajes en español que digan qué y por qué.
-- Cada cambio en `app.js`, `config.js`, `tema.js` o `styles.css` sube su `?v=` en `index.html` (evita la caché de iOS).
+- Cada cambio en `app.js`, `depositos.js`, `config.js`, `tema.js` o `styles.css` sube su `?v=` en `index.html` (evita la caché de iOS).
 - Al terminar una tarea, explicar qué se ha hecho y cómo probarlo.
 - Si el cambio toca la interfaz (GitHub Pages sirve `main`), abrir y fusionar el PR **antes** de pasar las pruebas
   del iPhone, y decirlo al principio del mensaje: «Ya está en `main`, puedes probar en el iPhone».

@@ -4,6 +4,22 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
+**Fase 29 — Depósitos en «Mes» y paleta «Lavanda clara» (v2.23) — en pruebas.** `?v=` 7.27.0. Elegido por Pau y su pareja entre maquetas (29 dic 2026):
+cuatro diseños → «Depósitos»; tres paletas → «Lavanda clara»; dos movimientos → «Como el iPhone». Solo cambia la app: ni la hoja, ni Apps Script, ni la API.
+- **Depósitos.** Agua = gastado / total de la categoría si tiene presupuesto (desbordado si te pasas); si no, pagado / total. La cifra es lo
+  gastado, no lo previsto: la suma de la lista no tiene por qué dar el «Previsto». Con presupuesto, y el del ahorro, ocupan la fila entera; un estrecho sin
+  pareja se ensancha, así que nunca quedan huecos.
+- **El ahorro, siempre.** Usa la acción `ahorros` (la cuenta conjunta, si la hay) en una petición aparte, y si falla el mes no se entera. Su panel permite
+  aportar hoy (acción `ahorro`).
+- **Moverlos** (`depositos.js`): mantener pulsado 430 ms, o el botón «Mover depósitos». Un solo bucle con muelles; durante la mudanza están en posición
+  absoluta y no se crea ni se quita ningún nodo (hay un dedo encima de uno). Un gesto rápido sigue deslizando la página. También con las flechas del teclado.
+- **El orden**, en `localStorage` (`gastos_orden_depositos`), uno por móvil y el mismo para todos los meses. Una categoría que un mes no sale conserva su sitio.
+- **Editar:** tocar un gasto abre el panel con el editor de siempre (fases 18 a 24). Se quitan los lápices. La casilla queda solo en lo pendiente; lo pagado se
+  desmarca en el panel, al momento.
+- **Claro:** la cabecera deja de ser casi negra (chocaba con el fondo) y los pasteles se mezclan con blanco, no con gris. El oscuro no cambia.
+Probado en local con el servidor simulado y la v1 real, en claro, oscuro y a 320 px: editar, Deshacer, pagos (también con fallo del servidor), presupuesto,
+ahorro con y sin objetivo, excepciones, arrastres al azar, teclado, cambio de mes y de pestaña a medias, y la fase 28. **Falta el iPhone.**
+
 **Fase 28 — «Por revisar»: los gastos del banco entran solos (v2.22) — en pruebas.** Decisiones (confirmadas por Pau):
 - **Ningún gasto nuevo se guarda sin que una persona lo diga.** Solo se resuelve solo lo ya conocido: un cargo fijo se marca como pagado y un
   gasto apuntado a mano se enlaza. Se enseñan los 10 últimos, con «No es este» por si la app se equivoca (y ya no lo vuelve a resolver sola).

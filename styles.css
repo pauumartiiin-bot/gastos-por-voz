@@ -1,36 +1,44 @@
-/* Gastos por voz — estilos. Paleta "Lavanda y ciruela". Los colores son variables: el tema oscuro solo cambia sus valores.
+/* Gastos por voz — estilos. Paleta "Lavanda y ciruela" (el claro, «Lavanda clara», fase 29). Los colores son variables: el tema oscuro solo cambia sus valores.
    Diseño «agua y cristal» (fase 25): lo que flota es de cristal y lo que se pulsa tiene relieve. El agua de la cabecera es
    un dato: en «Mes», la parte del ingreso que queda; en «Ahorro», lo que se lleva del objetivo (nivelar() en app.js). */
 
 :root {
-  --fondo: #EBE5E9;
-  --solido: #F4EFF3;                        /* campos, casillas y lo que no puede transparentar */
-  --superficie: rgba(255, 255, 255, 0.5);   /* tarjetas: sobre el fondo */
-  --cristal: rgba(255, 255, 255, 0.84);     /* lo que flota: sobre el agua o sobre otras tarjetas */
-  --filo: rgba(255, 255, 255, 0.9);
-  --texto: #2B2622;
-  --secundario: #574D5B;
-  --borde: rgba(90, 65, 100, 0.2);
-  --primario: #5A4A8C;
+  --fondo: #F6F3FC;
+  --solido: #FFFFFF;                        /* campos, casillas y lo que no puede transparentar */
+  --superficie: rgba(255, 255, 255, 0.8);   /* tarjetas: sobre el fondo */
+  --cristal: rgba(255, 255, 255, 0.9);      /* lo que flota: sobre el agua o sobre otras tarjetas */
+  --filo: #FFFFFF;
+  --texto: #2A2440;
+  --secundario: #5E5675;
+  --borde: rgba(84, 64, 154, 0.17);
+  --primario: #6650B0;
   --sobre-primario: #FFFFFF;
-  --primario-suave: #E7E0EC;
-  --primario-tinta: #4A3C76;
-  --acento: #8C3A55;
-  --acento-suave: #F3DFE2;
-  --acento-tinta: #7F2F4A;
-  --error: #96203A;
-  --prim-rgb: 90, 74, 140;
-  --acento-rgb: 140, 58, 85;
-  --sombra-tarjeta: 0 14px 28px -16px rgba(60, 30, 80, 0.42), inset 0 1px 0 var(--filo);
+  --primario-suave: #ECE6FB;
+  --primario-tinta: #54409A;
+  --acento: #A8436A;
+  --acento-suave: #FBE4EC;
+  --acento-tinta: #96365B;
+  --error: #A3214B;
+  --prim-rgb: 102, 80, 176;
+  --acento-rgb: 168, 67, 106;
+  --sombra-tarjeta: 0 12px 26px -18px rgba(50, 30, 90, 0.45), 0 1px 2px rgba(50, 30, 90, 0.07);
   --luz: #FFFFFF;                           /* relieve: luz arriba a la izquierda y sombra abajo a la derecha */
-  --sombra: #CDC2CF;
-  --hondo: #2C2050;                         /* cabecera con agua: del fondo a la ola de delante */
-  --ola-1: #4A3A80;
-  --ola-2: #6A4478;
-  --ola-3: #87395A;
-  --mancha-1: #D9CDF3;
-  --mancha-2: #F6CFD8;
-  --mancha-3: #CFDCF3;
+  --sombra: #E3DDF0;
+  --hondo: #EAE3FC;                         /* cabecera con agua: del fondo a la ola de delante */
+  --ola-1: #D9CDF8;
+  --ola-2: #C6B7F3;
+  --ola-3: #B09DEA;
+  --sobre-agua: #2A2440;                    /* texto sobre el agua, y sus cristales */
+  --sobre-agua-error: #A3214B;
+  --cristal-agua: rgba(255, 255, 255, 0.62);
+  --filo-agua: #FFFFFF;
+  --sombra-agua: 0 10px 22px -16px rgba(60, 40, 130, 0.6);
+  --sello: rgba(84, 64, 154, 0.14);
+  --mancha-1: #ECE5FD;
+  --mancha-2: #FBEAF1;
+  --mancha-3: #EEF0FD;
+  --ahorro-atras: #FADCE7;                  /* el depósito del ahorro */
+  --ahorro-delante: #F4B9CE;
   --degradado: linear-gradient(135deg, var(--primario), var(--acento));
   color-scheme: light;
 }
@@ -61,6 +69,14 @@
   --ola-1: #33275E;
   --ola-2: #4C3059;
   --ola-3: #652B45;
+  --sobre-agua: #FFFFFF;
+  --sobre-agua-error: #FFC6D3;
+  --cristal-agua: linear-gradient(155deg, rgba(255, 255, 255, 0.19), rgba(255, 255, 255, 0.08) 55%);
+  --filo-agua: rgba(255, 255, 255, 0.34);
+  --sombra-agua: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 14px 26px -14px rgba(10, 0, 30, 0.6);
+  --sello: rgba(20, 5, 45, 0.42);
+  --ahorro-atras: color-mix(in oklab, #E28AA5 30%, #241D33);
+  --ahorro-delante: color-mix(in oklab, #E28AA5 48%, #241D33);
   --mancha-1: #37276B;
   --mancha-2: #552440;
   --mancha-3: #1F345C;
@@ -125,7 +141,7 @@ button:disabled { cursor: default; opacity: 0.5; }
   padding: calc(106px + env(safe-area-inset-top)) 22px 76px;
   border-radius: 0 0 34px 34px;
   background: var(--hondo);
-  color: #FFFFFF;
+  color: var(--sobre-agua);
 }
 .marea { position: absolute; z-index: -1; inset: 0; }
 .ola {
@@ -143,23 +159,22 @@ button:disabled { cursor: default; opacity: 0.5; }
 .marea.seca .ola { height: 0; }   /* mes en negativo: no queda agua */
 /* Cristal sobre el agua: deja ver el nivel, desenfocado */
 .con-marea .mes-cifras, .con-marea .ahorro-desglose, .con-agua .cabecera .icono-btn, .con-marea .icono-btn {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.19), rgba(255, 255, 255, 0.08) 55%);
-  border: 1px solid rgba(255, 255, 255, 0.34);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 14px 26px -14px rgba(10, 0, 30, 0.6);
+  background: var(--cristal-agua);
+  border: 1px solid var(--filo-agua);
+  box-shadow: var(--sombra-agua);
   -webkit-backdrop-filter: blur(9px) saturate(1.3);
   backdrop-filter: blur(9px) saturate(1.3);
 }
-.con-marea .icono-btn, .con-agua .cabecera .icono-btn { color: #FFFFFF; }
+.con-marea .icono-btn, .con-agua .cabecera .icono-btn { color: var(--sobre-agua); }
 /* Lo primero que hay debajo monta sobre el agua */
-#mes-categorias, #ahorro-objetivo { position: relative; margin-top: -62px; }
+#mes-categorias, #ahorro-objetivo { position: relative; margin-top: -58px; }
 /* (en «Crear», la vista previa, la bandeja del banco o «+ Nuevo gasto»: la primera que se vea) */
 .grabar + .tarjeta:not(.oculto), .grabar + .oculto + .tarjeta, .grabar + .oculto + .oculto + .tarjeta { position: relative; margin-top: -66px; }
-#mes-categorias > :first-child, #ahorro-objetivo, .grabar + .tarjeta, .grabar + .oculto + .tarjeta, .grabar + .oculto + .oculto + .tarjeta {
+#ahorro-objetivo, .grabar + .tarjeta, .grabar + .oculto + .tarjeta, .grabar + .oculto + .oculto + .tarjeta {
   background: var(--cristal);
   -webkit-backdrop-filter: blur(16px) saturate(1.5);
   backdrop-filter: blur(16px) saturate(1.5);
 }
-#mes-categorias > p.vacio { margin: 0; padding: 20px; border: 1px solid var(--filo); border-radius: 24px; }
 @media (prefers-reduced-motion: reduce) { .ola { transition: none; } }
 /* Con «Reducir transparencia» en el móvil, todo opaco */
 @media (prefers-reduced-transparency: reduce) { :root, :root[data-tema="oscuro"] { --superficie: var(--solido); --cristal: var(--solido); } }
@@ -178,7 +193,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 /* ---------- Cabecera ---------- */
 
 .cabecera { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 0; }
-.con-agua .cabecera { color: #FFFFFF; }
+.con-agua .cabecera { color: var(--sobre-agua); }
 .cabecera h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
 
 .icono-btn {
@@ -232,7 +247,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 }
 /* Se hunde al tocarlo y sigue hundido mientras graba */
 .btn-grabar:active, .btn-grabar.grabando { transform: translateY(8px); box-shadow: 0 1px 0 #A393AD, 0 8px 14px -4px rgba(10, 0, 30, 0.6); }
-.btn-grabar.grabando { color: var(--ola-3); }
+.btn-grabar.grabando { color: #87395A; }
 .btn-grabar svg { width: 46px; height: 46px; }
 .btn-grabar .icono-parar { display: none; }
 .btn-grabar.grabando .icono-micro { display: none; }
@@ -253,7 +268,8 @@ button:disabled { cursor: default; opacity: 0.5; }
 
 .estado { margin: 0; min-height: 20px; font-size: 14px; text-align: center; color: var(--secundario); }
 .estado.error { color: var(--error); font-weight: 600; }
-.con-marea .estado, .con-marea .estado.error { color: #FFFFFF; }
+.con-marea .estado { color: var(--sobre-agua); }
+.con-marea .estado.error { color: var(--sobre-agua-error); }
 .grabar .estado { font-size: 16px; font-weight: 600; }
 
 /* ---------- Tarjetas ---------- */
@@ -569,7 +585,7 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .mes-cifras dt { font-size: 13px; }
 .mes-cifras dd { margin: 2px 0 0; font-size: 16.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .mes-origen { margin-left: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
-  background: rgba(20, 5, 45, 0.42); color: #FFFFFF; }
+  background: var(--sello); color: var(--sobre-agua); }
 .mes-origen:empty { display: none; }
 /* Fase 14: la cifra de Ingreso abre el reparto por tipo. */
 .cifra-boton { white-space: nowrap; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer;
@@ -597,21 +613,20 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .reparto-cuenta.negativo { font-weight: 800; }
 .reparto-mensaje { grid-column: 1 / -1; margin: 0; text-align: left; }
 .reparto-mensaje:empty { display: none; }
-.reparto-lineas { padding-top: 8px; border-top: 1px dashed rgba(255, 255, 255, 0.4); }
-/* Dentro del agua todo el texto va en blanco */
-.con-marea .reparto-cambiar, .con-marea .linea-fecha { color: #FFFFFF; }
+.reparto-lineas { padding-top: 8px; border-top: 1px dashed color-mix(in srgb, var(--sobre-agua) 40%, transparent); }
+/* Dentro del agua todo el texto va en su color */
+.con-marea .reparto-cambiar, .con-marea .linea-fecha { color: var(--sobre-agua); }
 /* La cifra que importa, suelta sobre el agua */
 .mes-restante { margin: 0; text-align: center; }
 .mes-restante dt { font-size: 15px; }
 .mes-restante dd, .ahorro-total { margin: 2px 0 0; font-size: 56px; font-weight: 800; line-height: 1.05; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .mes-restante dd.largo, .ahorro-total.largo { font-size: clamp(34px, 11.4vw, 46px); }
-.mes-restante dd.negativo { color: #FFC6D3; }
+.mes-restante dd.negativo { color: var(--sobre-agua-error); }
 
 #estado-mes:empty { display: none; }
 #mes-restante.cargando, #mes-cifras.cargando, #mes-categorias.cargando { opacity: 0.5; transition: opacity 0.2s; }
 #mes-categorias.cargando { pointer-events: none; }   /* no se marca un pago en un mes que se está yendo */
 
-.categoria-mes { gap: 10px; padding: 16px 18px; border-radius: 20px; }
 .categoria-cabecera { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .categoria-cabecera h3 { margin: 0; font-size: 17px; font-weight: 800; }
 .categoria-total { font-size: 17px; font-weight: 800; white-space: nowrap; color: var(--primario-tinta); font-variant-numeric: tabular-nums; }
@@ -620,11 +635,6 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .linea-concepto { overflow-wrap: anywhere; }
 .linea-fecha { font-size: 12px; color: var(--secundario); white-space: nowrap; }
 .linea-importe { min-width: 76px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.linea-cargo { grid-template-columns: auto 1fr auto auto; align-items: center; cursor: pointer;
-  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-.linea-cargo.pagada > span { opacity: 0.5; }
-.movimientos-mes { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px dashed var(--borde); }
-
 .presupuesto { display: flex; flex-direction: column; gap: 6px; }
 .presupuesto-barra { height: 14px; border-radius: 999px; background: var(--solido); box-shadow: inset 2px 2px 5px var(--sombra), inset -2px -2px 5px var(--luz); overflow: hidden; }
 .presupuesto-barra span { display: block; height: 100%; border-radius: 999px; background: var(--degradado); }
@@ -632,29 +642,7 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .presupuesto.pasado .presupuesto-barra span { background: var(--acento); }
 .presupuesto.pasado .presupuesto-texto { color: var(--acento-tinta); font-weight: 600; }
 
-/* Editar desde «Mes» (fase 22): un lápiz a la derecha de cada línea y de cada barra, fuera del <label> de la casilla.
-   La zona de toque es de 44 × 44 px, pero los márgenes negativos no alargan las líneas. */
-.linea-editable { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }
-.lapices { display: flex; flex-direction: column; }
-.linea-editar { display: grid; place-items: center; width: 44px; height: 44px; margin: -12px -12px -12px -4px; padding: 0;
-  border: none; border-radius: 999px; background: transparent; color: var(--secundario); cursor: pointer;
-  -webkit-tap-highlight-color: transparent; }
-.linea-editar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8;
-  stroke-linecap: round; stroke-linejoin: round; }
-.linea-editar[aria-expanded="true"] { color: var(--primario-tinta); }
-.linea-editar[aria-expanded="true"] svg { background: var(--primario-suave); border-radius: 999px; padding: 6px; width: 30px; height: 30px; }
-.editor-mes { margin: 2px -18px 4px; }
-.editor-mes .editor { padding: 14px 18px 4px; border-bottom: 1px solid var(--borde); }
-.editor-mes > .estado { padding: 0 18px; }
-.editor-mes-estado { margin: 8px 0 0; text-align: left; }
-.editor-mes-estado:empty { display: none; }
-
-/* Veces solo de un mes (fase 23): nota bajo el nombre y la línea «este mes no». */
-.nota-mes { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--acento-tinta); }
-.linea-sin-cargo { grid-template-columns: auto 1fr auto auto; align-items: center; }
-.linea-sin-cargo > .sin-casilla { width: 22px; }
-.linea-sin-cargo > .linea-fecha, .linea-sin-cargo > .linea-importe { opacity: 0.6; }
-.linea-sin-cargo .linea-concepto { color: var(--secundario); }
+/* Solo de este mes (fases 23 y 24), en el editor */
 .solo-mes { display: flex; flex-direction: column; gap: 12px; }
 .editor-titulo { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; color: var(--secundario); }
 
@@ -719,3 +707,179 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .chip-ia { border-style: dashed; color: var(--acento-tinta); }   /* lo ha propuesto la IA, no la persona */
 .bandeja-solos summary { padding: 12px 0; font-size: 14px; color: var(--secundario); }
 .bandeja-solos .btn-borde { flex: none; align-self: flex-start; height: 44px; padding: 0 16px; }
+
+/* ---------- Depósitos de «Mes» (fase 29) ---------- */
+
+/* Dos por fila; con presupuesto (y el ahorro), la fila entera. Quién ocupa qué lo decide anchosDepositos (depositos.js). */
+.depositos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.depositos > .vacio { grid-column: 1 / -1; margin: 6px 4px; }
+.deposito {
+  --agua-atras: color-mix(in oklab, var(--tono) 50%, #FFFFFF);
+  --agua-delante: var(--tono);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  container-type: inline-size;
+  scroll-margin: 20px 0 110px;
+  border: 1px solid var(--filo);
+  border-radius: 26px;
+  background: var(--solido);
+  box-shadow: var(--sombra-tarjeta);
+}
+.deposito.entero { grid-column: 1 / -1; }
+.deposito.lleno { background: var(--agua-delante); }
+.deposito.lleno .agua { visibility: hidden; }   /* sin borde de ola: te has pasado, o está abierto */
+.deposito-boton {
+  width: 100%;
+  min-height: 138px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 15px 16px;
+  border: 0;
+  border-radius: 26px;
+  background: none;
+  text-align: left;
+}
+.deposito-nombre { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; line-height: 1.2; }
+.deposito-nombre > span:last-child { min-width: 0; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
+.deposito-inicial { flex: none; width: 21px; height: 21px; display: grid; place-items: center; border: 1.9px solid currentColor; border-radius: 50%; font-size: 12px; font-weight: 800; }
+.deposito-nombre svg { flex: none; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+/* La cifra crece con el ancho del depósito: al moverlo cambia poco a poco, no a saltos */
+.deposito-pie strong { display: block; font-size: clamp(24px, 9cqw, 32px); font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.deposito-nota { display: block; font-size: 13px; }
+.deposito.pasado .deposito-nota { font-weight: 700; color: var(--error); }
+[data-tema="oscuro"] .deposito.pasado .deposito-nota { color: #FFD3DC; }
+
+/* El agua: dos olas, la de atrás un poco más alta */
+.deposito .agua { position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: var(--nivel-deposito); }
+.deposito .agua svg { position: absolute; left: 0; bottom: 0; width: 100%; height: calc(100% + 8px); fill: var(--agua-delante); }
+.deposito .agua svg:first-child { height: calc(100% + 18px); fill: var(--agua-atras); }
+
+/* Tonos (depositos.js). En claro, tres lilas; en oscuro, los de la paleta mezclados con la tarjeta. */
+.tono-0, .tono-3, .tono-6 { --tono: #D3C6F6; }
+.tono-1, .tono-4, .tono-7 { --tono: #EBCFEA; }
+.tono-2, .tono-5, .tono-8 { --tono: #DFD6FB; }
+[data-tema="oscuro"] .deposito { --agua-atras: color-mix(in oklab, var(--tono) 22%, var(--solido)); --agua-delante: color-mix(in oklab, var(--tono) 38%, var(--solido)); }
+[data-tema="oscuro"] .tono-0 { --tono: #A99BE0; }
+[data-tema="oscuro"] .tono-1 { --tono: #5E4C9C; }
+[data-tema="oscuro"] .tono-2 { --tono: #A34A67; }
+[data-tema="oscuro"] .tono-3 { --tono: #E28AA5; }
+[data-tema="oscuro"] .tono-4 { --tono: #D2C8F2; }
+[data-tema="oscuro"] .tono-5 { --tono: #7666B0; }
+[data-tema="oscuro"] .tono-6 { --tono: #9A5C86; }
+[data-tema="oscuro"] .tono-7 { --tono: #F3C3D0; }
+[data-tema="oscuro"] .tono-8 { --tono: #7D5490; }
+.deposito.deposito-ahorro { --agua-atras: var(--ahorro-atras); --agua-delante: var(--ahorro-delante); }
+.deposito-ahorro .deposito-boton { min-height: 148px; padding-right: 80px; }
+
+/* El único con marcas, porque es el único con meta */
+.marcas { position: absolute; inset: 0 14px 0 auto; width: 56px; font-size: 13px; font-weight: 600; pointer-events: none; transition: opacity 0.25s; }
+.marcas i { position: absolute; right: 0; bottom: var(--altura); width: 12px; border-top: 2px solid var(--texto); opacity: 0.55; font-style: normal; white-space: nowrap; }
+.marcas i.media { width: 100%; height: 0; padding: 0; border: 0; opacity: 0.85; line-height: 0; }
+.marcas i.media::after { content: ""; position: absolute; right: 0; top: -1px; width: 20px; border-top: 2px solid var(--texto); }
+
+/* Abierto: los gastos */
+.deposito-dentro { padding: 0 16px 10px; }
+.dia-mes { padding: 4px 0; border-top: 1px solid color-mix(in srgb, var(--texto) 15%, transparent); }
+.dia-mes h4 { display: flex; justify-content: space-between; margin: 0; padding: 8px 0 0; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gasto-mes { display: flex; align-items: center; margin: 0 -8px; }
+.gasto-mes > button { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px;
+  border: 0; border-radius: 13px; background: none; text-align: left; font-size: 16px; }
+.gasto-mes > button:active { background: rgba(var(--prim-rgb), 0.16); }
+.gasto-nombre { font-weight: 600; overflow-wrap: anywhere; }
+.gasto-nombre small { display: block; font-size: 13px; font-weight: 400; }
+.gasto-importe { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.por-pagar .gasto-importe { font-weight: 800; }
+.gasto-casilla { flex: none; width: 42px; height: 44px; display: grid; place-items: center; }
+
+/* ---------- Mover los depósitos (depositos.js) ---------- */
+
+.deposito > button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.deposito.pulsado { transform: scale(0.965); transition: transform 0.28s cubic-bezier(0.3, 0, 0.2, 1); }
+.depositos.moviendo { display: block; }
+.moviendo .deposito { position: absolute; left: 0; top: 0; contain: layout style; will-change: transform; cursor: grab; transition: box-shadow 0.25s; }
+.moviendo .deposito > button { height: 100%; min-height: 100%; cursor: inherit; }
+.moviendo .marcas { opacity: 0; }
+.moviendo .deposito.cogido { cursor: grabbing; box-shadow: 0 34px 50px -14px rgba(40, 20, 90, 0.55), 0 8px 18px -8px rgba(40, 20, 90, 0.35); }
+[data-tema="oscuro"] .moviendo .deposito.cogido { box-shadow: 0 34px 54px -10px #000, 0 0 0 1px rgba(255, 255, 255, 0.25); }
+#mover-depositos { flex: none; }
+#vista-mes .con-marea, #mover-depositos, .barra { transition: opacity 0.3s, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+.moviendo-depositos #vista-mes .con-marea { opacity: 0.5; }
+.moviendo-depositos #mover-depositos { opacity: 0; pointer-events: none; }
+.moviendo-depositos .barra { opacity: 0; transform: translateY(24px); pointer-events: none; }
+.mando-mover {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom) + 10px);
+  z-index: 2;
+  max-width: 456px;
+  min-height: 66px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 20px;
+  background: var(--cristal);
+  border: 1px solid var(--filo);
+  border-radius: 33px;
+  box-shadow: 0 16px 34px -14px rgba(40, 15, 70, 0.6);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(24px);
+  transition: opacity 0.25s, visibility 0.25s, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.moviendo-depositos .mando-mover { opacity: 1; visibility: visible; transform: none; }
+.mando-mover p { flex: 1; margin: 0; font-size: 14px; font-weight: 600; line-height: 1.3; }
+.mando-mover button { flex: none; height: 48px; padding: 0 12px; border-radius: 24px; box-shadow: none; font-size: 15px; }
+.mando-mover .btn-primario { padding: 0 20px; }
+.mando-mover .btn-borde { border: 0; color: var(--primario-tinta); }
+.solo-lector { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+/* Con «Reducir movimiento» no tiemblan: se marcan con un borde */
+@media (prefers-reduced-motion: reduce) {
+  .deposito.pulsado, .mando-mover, .barra { transition: none; }
+  .moviendo .deposito { outline: 2px dashed var(--primario); outline-offset: -2px; }
+}
+
+/* ---------- Panel que sube desde abajo (fase 29) ---------- */
+
+.panel {
+  width: 100%;
+  max-width: 480px;
+  max-height: 88dvh;
+  margin: auto auto 0;
+  padding: 0 20px calc(env(safe-area-inset-bottom) + 20px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--filo);
+  border-bottom: 0;
+  border-radius: 30px 30px 0 0;
+  background: var(--fondo);
+  color: var(--texto);
+  box-shadow: 0 -20px 50px -18px rgba(20, 5, 45, 0.6);
+  transform: translateY(100%);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), overlay 0.3s allow-discrete, display 0.3s allow-discrete;
+}
+.panel[open] { transform: translateY(var(--bajada, 0)); }
+@starting-style { .panel[open] { transform: translateY(100%); } }
+.panel.arrastrando { transition: none; }
+.panel::backdrop { background: rgba(20, 8, 40, 0.5); }
+.panel-agarre { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 12px; padding: 28px 0 16px; touch-action: none; }
+.panel-agarre::before { content: ""; position: absolute; top: 11px; left: 50%; width: 42px; height: 5px; margin-left: -21px; border-radius: 9px; background: var(--borde); }
+.panel h3 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; outline: none; }
+#panel-sub { margin: 1px 0 0; font-size: 13px; color: var(--secundario); }
+#panel-cuerpo { display: flex; flex-direction: column; gap: 14px; }
+.panel .editor { padding: 0; border: 0; }
+.panel .editor > .btn-borde, .panel .editor > .btn-primario { flex: none; }
+.panel-pagado { min-height: 48px; padding: 0 16px; border-radius: 16px; border: 1px solid var(--borde); background: var(--superficie); font-weight: 600; }
+.panel .estado:empty { display: none; }
+.editor-mes-estado { text-align: left; }
+.panel-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.panel-cifras dt { font-size: 13px; color: var(--secundario); }
+.panel-cifras dd { margin: 1px 0 0; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+html:has(.panel[open]) { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .panel { transition: none; } }
