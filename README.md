@@ -6,7 +6,7 @@ y el código lo valida antes de guardarlo en Google Sheets. Nada se guarda sin q
 <p align="center">
   <img src="docs/dictar-claro.png" alt="Vista previa de un gasto dictado, en tema claro" width="250">
   &nbsp;
-  <img src="docs/mes-claro.png" alt="Pestaña Mes: ingreso, previsto, pendiente de pagar, restante y gastos por categoría con casillas de pagado" width="250">
+  <img src="docs/mes-claro.png" alt="Pestaña Mes: restante, ingreso, previsto y por pagar sobre el agua, y debajo el ahorro y cada categoría como depósitos que se llenan" width="250">
   &nbsp;
   <img src="docs/registros-oscuro.png" alt="Mis registros, en tema oscuro" width="250">
 </p>
@@ -170,12 +170,18 @@ de la siguiente. Sin nómina apuntada, es el mes natural. Los gastos puntuales v
 recurrentes siguen por mes natural, porque casi todos se cobran el día 1. Un gasto puntual puede cambiar de mes al
 apuntar la nómina, así que su marca de «pendiente» va con el gasto y no con el mes.
 
-**Cada gasto se corrige desde su mes.** Cada línea lleva un lápiz (fuera de la zona que marca la casilla) que despliega
+**Depósitos que se colocan como widgets.** Cada categoría es un depósito: el agua es lo ya gastado de lo previsto, y si te pasas
+se desborda. El del ahorro está siempre, con el objetivo marcado. Al tocar uno se abre con sus gastos por días; al mantenerlo
+pulsado, todos tiemblan y se arrastra adonde quieras ([`depositos.js`](depositos.js)). No hay animaciones sueltas: un solo
+bucle calcula en cada fotograma dónde está cada depósito, con un muelle hacia su sitio, y por eso cambiar de rumbo a medias no se
+nota. Para saber dónde va a caer, prueba el depósito en cada sitio posible y elige el más cercano. El orden se guarda en el móvil.
+
+**Cada gasto se corrige desde su mes.** Al tocarlo sube un panel con
 el mismo editor de «Mis registros». Así se llega a cualquier gasto, también a los antiguos o los programados que ya no
 salen en «Mis registros». Ahí se puede cambiar además la fecha de un gasto puntual, con el mismo rango que al crearlo; si
 cae en otro mes, el gasto pasa a ese mes y su marca de «pendiente» lo sigue.
 
-**Un mes distinto, sin tocar los demás.** Desde ese mismo lápiz, un recurrente mensual puede tener otras veces solo ese mes
+**Un mes distinto, sin tocar los demás.** Desde ese mismo editor, un recurrente mensual puede tener otras veces solo ese mes
 (el barbero, una vez en noviembre aunque lo habitual son dos; 0 = ese mes no se cobra). Se guarda como una excepción en su
 propia pestaña y la fórmula de la hoja la usa para ese mes; las marcas de pagado que sobran ese mes se borran. También el
 importe de cada vez (una tarjeta, 65 € en enero porque ese mes se cobran unas compras aparte; los demás meses, 40 €):
@@ -201,9 +207,9 @@ escrito por la persona, acaba funcionando como instrucción para el modelo, sin 
 
 ## Marcar pagos: interfaz optimista
 
-Cada gasto del mes lleva una casilla de pagado y la cabecera enseña cuánto queda **pendiente de pagar**
-([`backend/Pagos.gs`](backend/Pagos.gs)). Los presupuestos no se marcan (no son un cargo). Las líneas pagadas se
-atenúan: lo que se ve sin atenuar es lo que queda por pagar.
+Lo que falta por pagar lleva una casilla y la cabecera enseña cuánto queda **por pagar**
+([`backend/Pagos.gs`](backend/Pagos.gs)). Los presupuestos no se marcan (no son un cargo). Lo pagado ya no lleva casilla: así se ve
+de un vistazo lo que queda, y se desmarca desde su editor.
 
 - **Cada tipo nace en su estado normal.** Un cargo fijo nace pendiente y se marca al pagarlo; un gasto puntual
   nace pagado (casi todos se pagan al momento) y se desmarca si se pagará más adelante. Al apuntarlo con el
@@ -347,6 +353,8 @@ acabaría en «Nora»; por eso la frase solo nombra la categoría elegida.
 | Flechas con *debounce* y título que cambia al instante | Bloquear las flechas mientras carga | Con el bloqueo, tres toques rápidos solo avanzaban un mes (lo detecté probando en el iPhone) |
 | Descripción obligatoria al crear una categoría | Solo el nombre | Haiku la usa para clasificar los dictados |
 | Pagos en una pestaña propia, con clave mes + ID | Una columna en los cargos, o la fecha como clave | No toca las fórmulas y resuelve los cargos semanales, que no tienen fecha |
+| Depósitos movidos con muelles en un solo bucle | Una animación CSS por depósito, que es lo que tuve primero en la maqueta | Interrumpir una animación a medias se ve como un tirón; un muelle conserva la velocidad. Medido en un navegador simulado: 60 fotogramas por segundo |
+| El orden de los depósitos, en cada móvil y el mismo para todos los meses | Guardarlo en la hoja, o uno por mes | Cada persona ordena el suyo sin migrar la hoja; con uno por mes habría que recolocarlos cada vez |
 | Casilla de pagado optimista, con vuelta atrás si falla | Esperar a la respuesta del servidor | Respuesta inmediata con un servidor de ~3 s |
 | Pagos guarda solo las excepciones al estado normal (fijo pendiente, puntual pagado) | Una fila por gasto y mes | Casi vacía, sin migrar los datos de antes y sin marcar cada café |
 | Limpiar las marcas de gastos borrados en el servidor | Parchearlo en el móvil | Un problema de integridad de datos se arregla donde viven los datos; el parche del móvil solo cubría un camino |
@@ -452,6 +460,7 @@ privado, porque las pruebas usaban datos reales.*
 index.html              página: token, crear (dictar, nuevo gasto, ingreso o categoría), mes, ahorro, mis registros y ajustes
 styles.css              estilos; colores como variables para tema claro y oscuro
 tema.js                 elige el tema claro u oscuro antes de pintar
+depositos.js            depósitos de «Mes»: icono, orden y movimiento
 app.js                  lógica del cliente: grabación, vistas, llamadas a la API
 config.js               URL del endpoint de Apps Script (no es secreta)
 manifest.webmanifest    para instalarla en la pantalla de inicio
