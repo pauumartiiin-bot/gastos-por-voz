@@ -6,7 +6,9 @@ y el código lo valida antes de guardarlo en Google Sheets. Nada se guarda sin q
 <p align="center">
   <img src="docs/dictar-claro.png" alt="Vista previa de un gasto dictado, en tema claro" width="250">
   &nbsp;
-  <img src="docs/mes-claro.png" alt="Pestaña Mes: restante, ingreso, previsto y por pagar sobre el agua, y debajo el ahorro y cada categoría como depósitos que se llenan" width="250">
+  <img src="docs/inicio-claro.png" alt="Inicio: restante, ingreso, previsto y por pagar sobre el agua, y debajo el ahorro y cada categoría como depósitos que se llenan" width="250">
+  &nbsp;
+  <img src="docs/calendario-claro.png" alt="Mes: un calendario en el que cada día se llena según lo gastado, en lila, y lo que falta por pagar, en rosa" width="250">
   &nbsp;
   <img src="docs/registros-oscuro.png" alt="Mis registros, en tema oscuro" width="250">
 </p>
@@ -27,7 +29,9 @@ con Claude Haiku y la validaba con código. La **v2** (este repositorio) añade:
 - **Dictado por voz** con Whisper (vía Groq), pensado para usarlo en diez segundos desde el iPhone.
 - **App propia instalable** (HTML, CSS y JavaScript sin frameworks, servida en GitHub Pages).
 - **Mis registros**: ver, editar, dar de baja y eliminar gastos e ingresos, siempre con *Deshacer*.
-- **Mes** (v2.1): el mes elegido con ingreso, previsto y restante, los gastos por categoría y una barra en
+- **Inicio y Mes** (v2.24): la portada dice cómo voy (lo que queda y cada categoría) y el calendario, qué pasó y cuándo.
+  [Cómo funciona](#inicio-y-calendario-una-pregunta-por-pantalla).
+- **El mes en cifras** (v2.1): el mes elegido con ingreso, previsto y restante, los gastos por categoría y una barra en
   las categorías con presupuesto. [Cómo funciona](#pestaña-mes-la-hoja-como-única-fuente-de-verdad).
 - **Categorías propias** (v2.2): crear una categoría con nombre y descripción desde el móvil; la descripción
   le dice a Haiku qué gastos entran. [Cómo funciona](#categorías-la-descripción-también-es-un-prompt).
@@ -164,14 +168,15 @@ la actualización viene de camino, esa respuesta es una foto anterior a tu marca
 cambios por mes la detecta y, en ese caso, manda lo guardado.
 
 **Un mes empieza cuando llega su nómina.** Al principio, un gasto del 26 de octubre caía en octubre, aunque la
-nómina de octubre (la que paga noviembre) ya hubiera entrado y «Mes» ya mostrara noviembre. Ahora cada mes tiene un
+nómina de octubre (la que paga noviembre) ya hubiera entrado y «Inicio» ya mostrara noviembre. Ahora cada mes tiene un
 periodo, calculado en la propia hoja: va del día en que se cobra su nómina (nunca después del día 1) a la víspera
 de la siguiente. Sin nómina apuntada, es el mes natural. Los gastos puntuales van por ese periodo y los
 recurrentes siguen por mes natural, porque casi todos se cobran el día 1. Un gasto puntual puede cambiar de mes al
 apuntar la nómina, así que su marca de «pendiente» va con el gasto y no con el mes.
 
 **Depósitos que se colocan como widgets.** Cada categoría es un depósito: el agua es lo ya gastado de lo previsto, y si te pasas
-se desborda. El del ahorro está siempre, con el objetivo marcado. Al tocar uno se abre con sus gastos por días; al mantenerlo
+se desborda. El del ahorro está siempre, con el objetivo marcado. El ahorro y las categorías con presupuesto van fijos; el resto, en
+una fila que se desliza. Al tocar uno sube un panel con sus gastos por días; al mantenerlo
 pulsado, todos tiemblan y se arrastra adonde quieras ([`depositos.js`](depositos.js)). El temblor lo anima la gráfica; el que
 llevas va fijo bajo el dedo; y los que se apartan van con un muelle hacia su sitio, así que cambiar de rumbo a medias no se nota. Para saber dónde va a caer, prueba el depósito en cada sitio posible y elige el más cercano. El orden se guarda en el móvil.
 
@@ -189,7 +194,7 @@ meses («Desde enero en adelante» o «Estaba mal desde el principio») y el cam
 
 ## Categorías: la descripción también es un prompt
 
-Desde la pestaña «Crear» se puede añadir una categoría con **nombre y descripción**
+Desde el botón central se puede añadir una categoría con **nombre y descripción**
 ([`backend/Categorias.gs`](backend/Categorias.gs)). La descripción es obligatoria (10–150 caracteres) porque
 no es decorativa: Haiku lee la pestaña de categorías para clasificar cada dictado.
 
@@ -218,7 +223,7 @@ de un vistazo lo que queda, y se desmarca desde su editor.
   café y los datos antiguos siguieron valiendo sin migrarlos. No toca ninguna fórmula: es informativo.
 - **La clave es mes + ID**, no la fecha del cargo: los cargos semanales no tienen una fecha única en el mes.
 - **Una casilla por vez.** Un recurrente puede cobrarse varias veces al mes (el barbero, dos veces: el importe es el
-  de cada vez) y un semanal se cobra cada semana: en «Mes» sale una línea por vez, cada una con su casilla. Su clave
+  de cada vez) y un semanal se cobra cada semana: en «Inicio» sale una línea por vez, cada una con su casilla. Su clave
   es «R011#2» solo cuando hay más de una vez; las de una sola siguen siendo «R011», así que no hubo que migrar
   ninguna marca, y una marca antigua sin número en una regla de varias veces vale como «todo pagado».
 - **Interfaz optimista.** Apps Script tarda unos 3 s; esperar su respuesta para rellenar una casilla se
@@ -267,12 +272,12 @@ se equivoca, así que aquí no hay modelo ([`backend/Ingresos.gs`](backend/Ingre
   se escribe solo («Nómina octubre»).
 - **Validar en dos capas.** El móvil avisa antes de enviar (una nómina repetida) y el servidor decide: una
   segunda nómina en el mismo mes se rechaza aunque alguien se salte la interfaz.
-- **Efecto en «Mes»:** al apuntar la nómina, el mes pasa de «previsto» a «cobrado» y, si es la del mes
+- **Efecto en «Inicio»:** al apuntar la nómina, el mes pasa de «previsto» a «cobrado» y, si es la del mes
   siguiente, ese pasa a ser el mes por defecto. Lo provoca un dato real, no una fecha fija.
 - **Cada tipo de ingreso, por separado.** Al principio había un solo previsto (la nómina) y, en cuanto entraba algo, todo
   lo previsto desaparecía: con la nómina cobrada y las comisiones aún no, el mes perdía las comisiones. Ahora la hoja
   reparte el ingreso por tipo y, de cada uno, cuenta lo cobrado si lo hay y si no lo previsto. La nómina y las comisiones
-  previstas se ponen desde «Mes», al tocar el ingreso, viendo el mes al que van; el restante se actualiza con la misma
+  previstas se ponen desde «Inicio», al tocar el ingreso, viendo el mes al que van; el restante se actualiza con la misma
   respuesta. La nómina se puede cambiar también en los meses siguientes, porque una subida de sueldo dura.
 - **Lo que sobra pasa al mes siguiente («arrastre»).** Al apuntar la nómina que cierra un mes, el servidor lee lo que
   me quedó de verdad en él (lo cobrado menos los cargos fijos y los gastos puntuales; los presupuestos no reservan
@@ -280,7 +285,7 @@ se equivoca, así que aquí no hay modelo ([`backend/Ingresos.gs`](backend/Ingre
   con una fórmula: calcula un solo mes a la vez, el que tiene elegido, y no puede encadenar el restante de octubre
   dentro de noviembre. Así que se guarda como un dato, una foto del momento de cerrar el mes; si después cambia un
   gasto de ese mes, «Recalcular» la vuelve a sacar. Deshacer la nómina, o borrarla, quita también su arrastre.
-- **De dónde sale el «cobrado».** Al tocar el ingreso de «Mes» se abre su reparto: una línea por tipo (previsto,
+- **De dónde sale el «cobrado».** Al tocar el ingreso de «Inicio» se abre su reparto: una línea por tipo (previsto,
   cobrado y lo que cuenta) y debajo los ingresos del mes (concepto · fecha · importe). Una prueba exige que sumen justo lo que la hoja cuenta como cobrado, y la ejecuto con
   ingresos de prueba que crea y borra ella misma: con la pestaña vacía, la comprobación solo diría 0 = 0.
 
@@ -307,7 +312,17 @@ pareja, y eso decide el modelo:
   los dos, con quién apuntó cada movimiento. Nadie toca lo del otro, y el saldo nunca queda en negativo sumando las dos
   hojas. Una fecha de corte evita contar dos veces lo que antes apuntaba yo como «pareja».
 - Como en el resto de la app, **la hoja calcula y la app enseña**: los totales, el progreso y el «ahorro del mes» son
-  fórmulas. En «Mes» aparece la línea «Apartado a ahorro» entre las cifras y el restante.
+  fórmulas. En «Inicio» aparece la línea «Apartado a ahorro» entre las cifras y el restante.
+
+## Inicio y calendario: una pregunta por pantalla
+
+«Inicio» contesta **cómo voy**: lo que queda, el ahorro y cada categoría. «Mes» contesta **qué pasó y cuándo**: un calendario en el
+que cada día es un pequeño depósito, lila lo gastado y rosa lo que falta por pagar ([`calendario.js`](calendario.js)). Dictar está a
+mano en las dos, en el botón central.
+
+El calendario **no necesitó nada nuevo en el servidor**. Mi mes de presupuesto va de nómina a nómina y el calendario, del 1 al 31: un
+gasto del 29 de diciembre cuenta para enero. Así que pide dos meses, el que se ve y el siguiente, y reparte por días lo que cae dentro.
+Una línea marca el día en que empieza el otro mes. Los cargos fijos salen en el día de su regla, que puede no ser el del cobro real.
 
 ## Los gastos del banco: «Por revisar»
 
@@ -325,7 +340,7 @@ importa más no equivocarse que encontrarlo todo: lo que falta se revisa, y lo m
 
 ## Gasto con formulario: otro proponente, el mismo validador
 
-A veces no se puede hablar. En «Crear» hay también un formulario para apuntar un gasto (concepto, importe,
+A veces no se puede hablar. En el panel de dictar hay también un formulario para apuntar un gasto (concepto, importe,
 categoría, frecuencia y fechas) y **no tiene backend propio**: monta el mismo JSON que devuelve Haiku al dictar
 y lo envía a la misma acción de guardado. La validación, el ID, la pestaña de destino y el *Deshacer* son los de
 siempre.
@@ -348,10 +363,12 @@ acabaría en «Nora»; por eso la frase solo nombra la categoría elegida.
 | Vista previa antes de guardar | Guardar directamente | El modelo puede equivocarse; la persona tiene la última palabra |
 | Deshacer de un solo paso, en una notificación flotante | Historial completo | El servidor guarda solo la última acción: más simple y suficiente |
 | HTML, CSS y JS sin dependencias | Un framework | Se sirve tal cual en GitHub Pages, sin compilar, y cada línea se puede explicar |
-| «Mes» lee lo que calculan las fórmulas de la hoja | Recalcular el mes en JavaScript | Una sola fuente de verdad; cuesta ~1,6 s por cambio de mes |
+| «Inicio» lee lo que calculan las fórmulas de la hoja | Recalcular el mes en JavaScript | Una sola fuente de verdad; cuesta ~1,6 s por cambio de mes |
 | Flechas con *debounce* y título que cambia al instante | Bloquear las flechas mientras carga | Con el bloqueo, tres toques rápidos solo avanzaban un mes (lo detecté probando en el iPhone) |
 | Descripción obligatoria al crear una categoría | Solo el nombre | Haiku la usa para clasificar los dictados |
 | Pagos en una pestaña propia, con clave mes + ID | Una columna en los cargos, o la fecha como clave | No toca las fórmulas y resuelve los cargos semanales, que no tienen fecha |
+| Dos pantallas: «Inicio» (cómo voy) y «Mes» (qué pasó y cuándo) | Una sola con todo, que es lo que tuve primero | Cada pantalla contesta una pregunta |
+| El calendario va del 1 al 31 y marca el día en que empieza el mes de nómina | Un calendario de nómina a nómina | Un calendario que empieza el 26 no se reconoce. A cambio, sus sumas no siempre son las de «Inicio» |
 | Al mover depósitos, el temblor en CSS y los muelles en código solo para los que se apartan | Todo en código, que es lo que tuve primero | En el simulador iba a 60 fotogramas por segundo y en el iPhone, a tirones. Con el reparto, la mitad de trabajo por fotograma |
 | El orden de los depósitos, en cada móvil y el mismo para todos los meses | Guardarlo en la hoja, o uno por mes | Cada persona ordena el suyo sin migrar la hoja; con uno por mes habría que recolocarlos cada vez |
 | Casilla de pagado optimista, con vuelta atrás si falla | Esperar a la respuesta del servidor | Respuesta inmediata con un servidor de ~3 s |
@@ -363,8 +380,8 @@ acabaría en «Nora»; por eso la frase solo nombra la categoría elegida.
 | Editar ingresos y ahorros solo en los campos seguros (no el tipo, ni el mes de una nómina, ni un arrastre) | Editarlo todo, o seguir borrando y volviendo a apuntar | Esos campos arrastran consecuencias (el arrastre, el periodo del mes): cambiarlos es borrar y apuntar de nuevo, que ya las recalcula. El resto se corrige sin perder la fecha de registro |
 | Dejar la latencia como está tras medirla tramo a tramo | Cachear el contexto de la hoja o calentar Apps Script | La caché ahorraba ~0,3 s tocando código de la v1 y calentar no cambiaba nada (frío ≈ caliente); el grueso (~2 s) es Apps Script |
 | Cambiar la hoja con una función que se ejecuta una vez (una *migración*) | Copiar fórmulas a mano | Comprueba el estado antes de escribir y después, deshace si algo falla y se puede repetir sin riesgo. En la hoja real falló tres veces (texto distinto al del export, un nombre no válido en `LET` y el separador «;» de la configuración española) sin tocar nada |
-| Previsto de comisiones puesto desde «Mes», sin Deshacer, y la respuesta trae el mes recalculado | Ponerlo en la hoja a mano, o en el formulario de ingresos | Se pone viendo el mes y su restante; corregir es volver a cambiarlo (así no pisa el Deshacer de la última acción real). Devolver el mes en la misma respuesta ahorra un viaje de ~2 s a Apps Script |
-| Los gastos puntuales van al mes de la nómina, con el periodo calculado en la pestaña Meses | Mes natural, o calcular el periodo en el código | El mes que se vive empieza con la nómina. Calculado en una sola columna, el Resumen, «Mes», los pagos y la app usan el mismo periodo |
+| Previsto de comisiones puesto desde «Inicio», sin Deshacer, y la respuesta trae el mes recalculado | Ponerlo en la hoja a mano, o en el formulario de ingresos | Se pone viendo el mes y su restante; corregir es volver a cambiarlo (así no pisa el Deshacer de la última acción real). Devolver el mes en la misma respuesta ahorra un viaje de ~2 s a Apps Script |
+| Los gastos puntuales van al mes de la nómina, con el periodo calculado en la pestaña Meses | Mes natural, o calcular el periodo en el código | El mes que se vive empieza con la nómina. Calculado en una sola columna, el Resumen, «Inicio», los pagos y la app usan el mismo periodo |
 | El arrastre del restante se guarda como una fila de Ingresos al apuntar la nómina, con un botón «Recalcular» | Una fórmula que encadene los meses, o calcularlo en la app | La hoja calcula un solo mes a la vez (el de `B1`): no puede encadenarlos. Guardarlo es una foto (un dato derivado *materializado*): rápido de leer y con el precio de que puede quedarse viejo, por eso se puede recalcular. El cálculo sigue en la hoja; el servidor solo lo copia |
 | El ahorro en pestañas propias («Ahorros» y «Objetivos») | Una categoría de gastos «Ahorro» | No se mezcla con los gastos, no ocupa uno de los 12 huecos del Resumen y una retirada no es un «gasto negativo» |
 | Cuenta conjunta: solo lo mío cuenta en mi mes | Contar todo lo que entra en la cuenta | Lo que pone mi pareja no sale de mi dinero; si contara, el restante del mes mentiría |
@@ -373,7 +390,7 @@ acabaría en «Nora»; por eso la frase solo nombra la categoría elegida.
 | El total ahorrado solo cuenta lo que ya ha pasado (fecha ≤ hoy); lo programado, aparte | Contar todas las filas, como al principio | Con aportaciones a un año vista, el total y el progreso del objetivo dirían que tengo un dinero que aún no está en la cuenta. La pregunta de la pestaña es «¿cuánto tengo de verdad?» |
 | Ni una fórmula en la pestaña «Ahorros»; los totales, en «Objetivos» | Totales al pie de la propia pestaña | La v1 escribe cada fila nueva tras la última ocupada: una fórmula debajo la desplazaría (la misma lección de la fase 13) |
 | Varias veces al mes como un valor en la regla y la clave «R011#2» solo cuando hay más de una vez | Un día concreto por vez, o una fila de Pagos por vez siempre | Sin días, el modelo es un número; con la clave nueva solo donde hace falta, las marcas antiguas siguen valiendo sin migrarlas |
-| Editar cualquier gasto desde su línea en «Mes», con el mismo editor | Alargar «Mis registros» o ponerle un buscador | «Mes» ya es un índice de todos los gastos, cada uno en su mes: cualquiera queda a dos toques, sin una pantalla nueva que mantener |
+| Editar cualquier gasto desde su línea en «Inicio», con el mismo editor | Alargar «Mis registros» o ponerle un buscador | «Inicio» ya es un índice de todos los gastos, cada uno en su mes: cualquiera queda a dos toques, sin una pantalla nueva que mantener |
 | Las veces de un mes como una excepción aparte (mes + regla), que la fórmula de la hoja aplica | Cambiar las veces de la regla y acordarse de devolverlas, o dar de baja y crear otra regla | La regla dice lo habitual y la excepción, lo que pasó ese mes: cada dato en un sitio y nada que acordarse de deshacer. El precio fue revisar todo lo que daba por hecho que las veces eran las mismas cada mes (Pagos, el cambio de precio, los IDs reutilizados) |
 | El importe de un mes, en la misma excepción que las veces; el cambio de precio, desde el día del cargo | Editar el importe de la regla un mes y devolverlo después; o tocar la v1 para que acepte «Desde» en el primer cargo | Lo habitual sigue en la regla y lo excepcional en su mes. La v1 ya aplicaba el precio nuevo desde el mismo día del cargo: solo rechazaba un «Desde» en el inicio de la regla (las que nacen de otro cambio de precio), y ese caso es una corrección, así que la v2 la hace sin tocar la v1 |
 | Los gastos del banco pasan por una bandeja; solo se resuelve solo lo que coincide exactamente | Guardarlo todo automáticamente, o que lo empareje el modelo | Un importe y una fecha se comparan con reglas, gratis y siempre igual; el modelo solo entra donde hay ambigüedad |
@@ -400,7 +417,7 @@ del audio no cambia el tiempo de red. Lo que queda es el coste fijo de Apps Scri
 Haiku (con la misma frase, entre 1,3 y 6,5 s). Bajarlo de verdad exigiría sacar la API de Apps Script a otro
 servidor, y para una app personal no compensa: lo dejé así a propósito.
 
-En la pestaña «Mes», un mes nuevo tarda ~3 s (detalle en [su sección](#pestaña-mes-la-hoja-como-única-fuente-de-verdad)); volver a uno ya
+En la pestaña «Inicio», un mes nuevo tarda ~3 s (detalle en [su sección](#pestaña-mes-la-hoja-como-única-fuente-de-verdad)); volver a uno ya
 visto es instantáneo gracias a la caché, que se actualiza por detrás.
 
 ## Seguridad
@@ -459,7 +476,8 @@ privado, porque las pruebas usaban datos reales.*
 index.html              página: token, crear (dictar, nuevo gasto, ingreso o categoría), mes, ahorro, mis registros y ajustes
 styles.css              estilos; colores como variables para tema claro y oscuro
 tema.js                 elige el tema claro u oscuro antes de pintar
-depositos.js            depósitos de «Mes»: icono, orden y movimiento
+calendario.js           «Mes»: el calendario
+depositos.js            depósitos de «Inicio»: icono, orden y movimiento
 app.js                  lógica del cliente: grabación, vistas, llamadas a la API
 config.js               URL del endpoint de Apps Script (no es secreta)
 manifest.webmanifest    para instalarla en la pantalla de inicio
@@ -510,7 +528,7 @@ su token, y el token decide en qué hoja trabaja ([`backend/Usuarios.gs`](backen
    WhatsApp ni por un chat. Ella lo guarda en su llavero.
 5. **Su iPhone (ella):** abre en Safari la misma URL de la app → Compartir → *Añadir a la pantalla de inicio*, y pega
    su token.
-6. **Lo suyo (ella, en la app):** su nómina prevista («Mes» → toca el Ingreso → «Cambiar previsto», con «También los
+6. **Lo suyo (ella, en la app):** su nómina prevista («Inicio» → toca el Ingreso → «Cambiar previsto», con «También los
    meses siguientes»), sus categorías y sus gastos recurrentes.
 7. **Prueba:** un gasto por voz → aparece en su hoja y no en la tuya.
 
