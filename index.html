@@ -9,7 +9,7 @@
   <title>Gastos por voz</title>
 
   <!-- Se ejecuta antes de pintar nada, para evitar un parpadeo del tema equivocado -->
-  <script src="tema.js?v=7.27.0"></script>
+  <script src="tema.js?v=7.28.0"></script>
 
   <!-- Instalable en la pantalla de inicio: se abre sin las barras de Safari -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap">
   <!-- ?v= obliga al navegador a descargar los archivos nuevos en cada versión -->
-  <link rel="stylesheet" href="styles.css?v=7.27.0">
+  <link rel="stylesheet" href="styles.css?v=7.28.0">
 </head>
 <body>
   <div class="manchas" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -205,7 +205,8 @@
     </section>
 
     <!-- Mes: solo lectura; las cifras las calculan las fórmulas de la hoja (fase 7) -->
-    <section id="vista-mes" class="oculto">
+    <!-- Mes. «sin-datos»: la primera carga, con siluetas (.hueco) en lugar de cifras y tarjetas; la quita app.js al pintar -->
+    <section id="vista-mes" class="oculto sin-datos">
       <div id="marea-mes" class="mes-cabecera con-marea" aria-label="Mes elegido">
         <div class="mes-nav">
           <button id="mes-anterior" class="icono-btn" type="button" aria-label="Mes anterior" disabled>
@@ -231,17 +232,24 @@
             <dd id="reparto-tipos" class="reparto-tipos"></dd>
             <dd id="reparto-lineas" class="reparto-lineas"></dd>
           </div>
-          <div id="mes-ahorro" class="mes-ahorro oculto"><dt id="mes-ahorro-texto">Apartado a ahorro</dt><dd id="mes-ahorro-importe"></dd></div>
+          <div id="mes-ahorro" class="mes-ahorro"><dt id="mes-ahorro-texto">Apartado a ahorro</dt><dd id="mes-ahorro-importe"></dd></div>
         </dl>
         <p id="estado-mes" class="estado" role="status" aria-live="polite"></p>
       </div>
-      <div id="mes-categorias" class="depositos"></div>
+      <div id="mes-categorias" class="depositos">
+        <div class="hueco hueco-deposito entero" aria-hidden="true"></div>
+        <div class="hueco hueco-deposito entero" aria-hidden="true"></div>
+        <div class="hueco hueco-deposito" aria-hidden="true"></div>
+        <div class="hueco hueco-deposito" aria-hidden="true"></div>
+        <div class="hueco hueco-deposito" aria-hidden="true"></div>
+        <div class="hueco hueco-deposito" aria-hidden="true"></div>
+      </div>
       <button id="mover-depositos" class="btn-borde" type="button">Mover depósitos</button>
       <p id="mes-pruebas" class="estado oculto"></p>
     </section>
 
     <!-- Ahorro (fase 16): cuenta conjunta. Los totales y el progreso los calcula la hoja (pestaña Objetivos) -->
-    <section id="vista-ahorro" class="oculto">
+    <section id="vista-ahorro" class="oculto sin-datos">
       <div id="marea-ahorro" class="ahorro-cabecera con-marea" aria-label="Total ahorrado">
         <p class="ahorro-etiqueta">Ahorrado</p>
         <p id="ahorro-total" class="ahorro-total">—</p>
@@ -253,7 +261,11 @@
         <p id="ahorro-programado" class="ahorro-programado oculto"></p>
         <p id="estado-ahorro" class="estado" role="status" aria-live="polite"></p>
       </div>
-      <div id="ahorro-objetivo" class="tarjeta ahorro-objetivo" aria-label="Objetivo"></div>
+      <div id="ahorro-objetivo" class="tarjeta ahorro-objetivo" aria-label="Objetivo">
+        <div class="hueco hueco-linea" aria-hidden="true"></div>
+        <div class="hueco hueco-linea" aria-hidden="true"></div>
+        <div class="hueco hueco-linea" aria-hidden="true"></div>
+      </div>
 
       <details id="nuevo-movimiento" class="tarjeta plegable">
         <summary>+ Movimiento</summary>
@@ -296,27 +308,42 @@
 
       <section class="seccion" aria-labelledby="titulo-ahorros">
         <h2 id="titulo-ahorros" class="titulo-seccion">Últimos movimientos</h2>
-        <div id="lista-ahorros" class="lista"></div>
+        <div id="lista-ahorros" class="lista">
+          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
+          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
+          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
+        </div>
       </section>
     </section>
 
     <!-- Mis registros + ajustes -->
-    <section id="vista-registros" class="oculto">
+    <section id="vista-registros" class="oculto sin-datos">
       <p id="estado-registros" class="estado" role="status" aria-live="polite"></p>
 
       <section class="seccion" aria-labelledby="titulo-recurrentes">
         <h2 id="titulo-recurrentes" class="titulo-seccion">Recurrentes</h2>
-        <div id="lista-recurrentes" class="lista"></div>
+        <div id="lista-recurrentes" class="lista">
+          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
+          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
+          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
+        </div>
       </section>
 
       <section class="seccion" aria-labelledby="titulo-movimientos">
         <h2 id="titulo-movimientos" class="titulo-seccion">Últimos gastos</h2>
-        <div id="lista-movimientos" class="lista"></div>
+        <div id="lista-movimientos" class="lista">
+          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
+          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
+          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
+        </div>
       </section>
 
       <section class="seccion" aria-labelledby="titulo-ingresos">
         <h2 id="titulo-ingresos" class="titulo-seccion">Ingresos</h2>
-        <div id="lista-ingresos" class="lista"></div>
+        <div id="lista-ingresos" class="lista">
+          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
+          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
+        </div>
       </section>
 
       <div class="tarjeta" aria-label="Ajustes">
@@ -371,8 +398,8 @@
     </button>
   </nav>
 
-  <script src="config.js?v=7.27.0"></script>
-  <script src="depositos.js?v=7.27.0"></script>
-  <script src="app.js?v=7.27.0"></script>
+  <script src="config.js?v=7.28.0"></script>
+  <script src="depositos.js?v=7.28.0"></script>
+  <script src="app.js?v=7.28.0"></script>
 </body>
 </html>

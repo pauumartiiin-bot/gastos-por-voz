@@ -123,7 +123,7 @@ const FRENO_OLAS = [0.34, 0.2, 0.07];
 let olasPendientes = false;
 
 function moverOlas() {
-  if (olasPendientes || sinAnimaciones()) return;
+  if (olasPendientes || sinAnimaciones() || depositosMoviendose()) return;
   olasPendientes = true;
   requestAnimationFrame(() => {
     olasPendientes = false;
@@ -920,6 +920,7 @@ function fechaCorta(iso) {
 }
 
 function pintarMes(origen) {
+  $('vista-mes').classList.remove('sin-datos');   // fuera las siluetas de la primera carga
   const r = mesDatos;
   const c = r.cabecera;
   pintarTituloMes(r.etiqueta);
@@ -1160,7 +1161,7 @@ function pintarDepositos() {
   }));
   if (!mesDatos.categorias.length) caja.append(crear('p', 'vacio', 'Este mes no tiene gastos previstos.'));
   if (foco) {
-    const nuevo = caja.querySelector('.deposito[data-deposito="' + CSS.escape(foco.dataset.deposito) + '"] > button');
+    const nuevo = caja.querySelector('.deposito[data-deposito="' + CSS.escape(foco.dataset.deposito) + '"] .deposito-boton');
     if (nuevo) nuevo.focus({ preventScroll: true });
   }
 }
@@ -1170,11 +1171,13 @@ function deposito(id, nombre, icono, cifra, nota, nivel) {
   const d = crear('article', 'deposito');
   d.dataset.deposito = id;
   d.dataset.nombre = nombre;
-  d.append(aguaDeposito(nivel));
+  // Fuera, dónde está (lo mueve depositos.js); dentro, lo que se ve (tiembla y crece con CSS).
+  const cuerpo = crear('div', 'deposito-cuerpo');
   const boton = crear('button', 'deposito-boton');
   boton.type = 'button';
   boton.append(cabezaDeposito(nombre, icono), pieDeposito(cifra, nota));
-  d.append(boton);
+  cuerpo.append(aguaDeposito(nivel), boton);
+  d.append(cuerpo);
   return d;
 }
 
@@ -1229,7 +1232,7 @@ function depositoCategoria(k) {
     pintarDepositos();
     if (!abierto) $('mes-categorias').querySelector('.deposito.abierto').scrollIntoView({ block: 'nearest', behavior: sinAnimaciones() ? 'auto' : 'smooth' });
   });
-  if (abierto) d.append(dentroDeposito(k));
+  if (abierto) d.firstChild.append(dentroDeposito(k));
   return d;
 }
 
@@ -1329,7 +1332,7 @@ function depositoAhorro() {
   const d = deposito(ID_AHORRO, 'Ahorro' + (o ? ' · ' + o.nombre : ''), 'hucha', a ? euros(a.total) : '—', nota,
     o ? Math.min(100, o.progreso || 0) : a ? 30 : 0);
   d.classList.add('deposito-ahorro');
-  if (o) d.append(marcasDeposito());
+  if (o) d.firstChild.append(marcasDeposito());
   d.querySelector('button').addEventListener('click', () => (datosAhorro ? abrirAhorroMes() : pedirAhorroMes()));
   return d;
 }
@@ -1627,6 +1630,7 @@ function aplicarAhorro(r) {
 }
 
 function pintarAhorro() {
+  $('vista-ahorro').classList.remove('sin-datos');
   const a = datosAhorro;
   cifraGrande($('ahorro-total'), euros(a.total));
   nivelar('marea-ahorro', a.objetivo ? (a.objetivo.progreso || 0) / 100 : 0.3);   // sin objetivo, un nivel fijo
@@ -1950,6 +1954,7 @@ async function cargarRegistros() {
 }
 
 function pintarRegistros() {
+  $('vista-registros').classList.remove('sin-datos');
   pintarLista('lista-recurrentes', registros.recurrentes, 'Recurrentes', 'No tienes gastos recurrentes activos.');
   pintarLista('lista-movimientos', registros.movimientos, 'Movimientos', 'Todavía no hay gastos puntuales.');
   $('lista-ingresos').replaceChildren(...(registros.ingresos.length
@@ -2652,8 +2657,7 @@ prepararMudanza($('mes-categorias'), () => {
 $('mover-depositos').addEventListener('click', () => {
   if (!mesDatos) return;
   empezarMudanza();
-  $('mes-categorias').querySelector('.deposito > button').focus({ preventScroll: true });
-  $('mes-categorias').scrollIntoView({ block: 'start', behavior: sinAnimaciones() ? 'auto' : 'smooth' });
+  $('mes-categorias').querySelector('.deposito-boton').focus({ preventScroll: true });
 });
 $('mover-listo').addEventListener('click', terminarMudanza);
 $('mover-restablecer').addEventListener('click', () => restablecerOrden(depositosPorDefecto()));
