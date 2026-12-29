@@ -172,9 +172,8 @@ apuntar la nómina, así que su marca de «pendiente» va con el gasto y no con 
 
 **Depósitos que se colocan como widgets.** Cada categoría es un depósito: el agua es lo ya gastado de lo previsto, y si te pasas
 se desborda. El del ahorro está siempre, con el objetivo marcado. Al tocar uno se abre con sus gastos por días; al mantenerlo
-pulsado, todos tiemblan y se arrastra adonde quieras ([`depositos.js`](depositos.js)). No hay animaciones sueltas: un solo
-bucle calcula en cada fotograma dónde está cada depósito, con un muelle hacia su sitio, y por eso cambiar de rumbo a medias no se
-nota. Para saber dónde va a caer, prueba el depósito en cada sitio posible y elige el más cercano. El orden se guarda en el móvil.
+pulsado, todos tiemblan y se arrastra adonde quieras ([`depositos.js`](depositos.js)). El temblor lo anima la gráfica; el que
+llevas va fijo bajo el dedo; y los que se apartan van con un muelle hacia su sitio, así que cambiar de rumbo a medias no se nota. Para saber dónde va a caer, prueba el depósito en cada sitio posible y elige el más cercano. El orden se guarda en el móvil.
 
 **Cada gasto se corrige desde su mes.** Al tocarlo sube un panel con
 el mismo editor de «Mis registros». Así se llega a cualquier gasto, también a los antiguos o los programados que ya no
@@ -353,7 +352,7 @@ acabaría en «Nora»; por eso la frase solo nombra la categoría elegida.
 | Flechas con *debounce* y título que cambia al instante | Bloquear las flechas mientras carga | Con el bloqueo, tres toques rápidos solo avanzaban un mes (lo detecté probando en el iPhone) |
 | Descripción obligatoria al crear una categoría | Solo el nombre | Haiku la usa para clasificar los dictados |
 | Pagos en una pestaña propia, con clave mes + ID | Una columna en los cargos, o la fecha como clave | No toca las fórmulas y resuelve los cargos semanales, que no tienen fecha |
-| Depósitos movidos con muelles en un solo bucle | Una animación CSS por depósito, que es lo que tuve primero en la maqueta | Interrumpir una animación a medias se ve como un tirón; un muelle conserva la velocidad. Medido en un navegador simulado: 60 fotogramas por segundo |
+| Al mover depósitos, el temblor en CSS y los muelles en código solo para los que se apartan | Todo en código, que es lo que tuve primero | En el simulador iba a 60 fotogramas por segundo y en el iPhone, a tirones. Con el reparto, la mitad de trabajo por fotograma |
 | El orden de los depósitos, en cada móvil y el mismo para todos los meses | Guardarlo en la hoja, o uno por mes | Cada persona ordena el suyo sin migrar la hoja; con uno por mes habría que recolocarlos cada vez |
 | Casilla de pagado optimista, con vuelta atrás si falla | Esperar a la respuesta del servidor | Respuesta inmediata con un servidor de ~3 s |
 | Pagos guarda solo las excepciones al estado normal (fijo pendiente, puntual pagado) | Una fila por gasto y mes | Casi vacía, sin migrar los datos de antes y sin marcar cada café |

@@ -155,7 +155,8 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
 ## Diseño (fase 6.3)
 - **Depósitos en «Mes» (fase 29).** Cada categoría y el ahorro son depósitos; el nivel del agua es un dato. `anchosDepositos` es la
   única regla de la rejilla (la usan el pintado y el arrastre). Mientras se mueven o se edita, la lista no se repinta
-  (`repintarMesPendiente`). Los editores de «Mes» van en el panel `#panel` (`abrirPanel`).
+  (`repintarMesPendiente`). El arrastre: el temblor es CSS, el que se lleva va en `position: fixed` y los mensajes de carga no
+  ocupan sitio (moverían la página). Los editores de «Mes» van en el panel `#panel` (`abrirPanel`).
 - **Diseño «agua y cristal» (fase 25).** Lo que flota es de cristal (panel de cifras, primera tarjeta, barra y avisos) y lo que
   se pulsa tiene relieve. El agua de la cabecera es un dato (`nivelar()` en `app.js`): en «Mes», restante / ingreso (en negativo,
   sin agua); en «Ahorro», el progreso del objetivo (sin objetivo, un nivel fijo); en «Crear», fijo.
@@ -179,7 +180,7 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
   deshace la última acción). Se oculta a los 8 s (`MS_NOTIFICACION`) o al deslizarla hacia abajo (fase 18.1).
 
 ## Estado actual
-Versión 2.23 (fase 29, depósitos en «Mes»), en pruebas en el iPhone; la 2.22 (fase 28, «Por revisar») también. Falta probar el micrófono en el iPhone con la política de contenido.
+Versión 2.23.1 (fase 29, depósitos en «Mes», y el arreglo del arrastre y la carga), en pruebas en el iPhone; la 2.22 (fase 28, «Por revisar») también. Falta probar el micrófono en el iPhone con la política de contenido.
 Falta también la fase 28 con el banco real, y medir cuánto tarda en salir una compra (fase 27).
 Las decisiones y las pruebas de cada fase están en `docs/HISTORIAL.md`: cuando aquí pone «Fase N», es allí. Antes de cambiar
 una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la versión y lo pendiente.
