@@ -4,7 +4,7 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
-**Fase 30 — Inicio y calendario (v2.24) — en pruebas en el iPhone.** `?v=` 7.29.0. Elegida por Pau entre maquetas (29 dic 2026): tres parejas de portada y calendario → el
+**Fase 30 — Inicio y calendario (v2.24) — hecha.** Confirmada por Pau en el iPhone, también el micrófono dentro del panel (y con él, la política de contenido de la fase 26). `?v=` 7.29.0. Elegida por Pau entre maquetas (29 dic 2026): tres parejas de portada y calendario → el
 Inicio de «Cuadrícula» con el Mes de «Marea»; y dos formas de colocar los depósitos → «Frascos». Solo cambia la app: ni la hoja, ni Apps Script, ni la API.
 - **Inicio** es la portada, y lo que hasta ahora era «Mes» (con sus flechas de mes). El ahorro y las categorías con presupuesto, fijos; el resto, frascos en una fila que
   se desliza. Al tocar uno sube el panel con sus gastos; de un gasto se vuelve a la lista con la flecha.
@@ -17,7 +17,7 @@ Inicio de «Cuadrícula» con el Mes de «Marea»; y dos formas de colocar los d
 - **«Por revisar»** sale en Inicio solo si hay algo pendiente o un aviso; al día, espera en Registros (por si hay que corregir uno que se resolvió solo).
 - Si la app llevaba más de 5 minutos en segundo plano, al volver se piden los datos: la portada no puede enseñar cifras viejas.
 Probado en local con el servidor simulado y la v1 real, en claro, oscuro y a 320 px: 50 comprobaciones, entre ellas que los gastos de diciembre del calendario suman lo mismo que la
-hoja. **Falta el iPhone**, sobre todo el micrófono dentro del panel.
+hoja.
 Queda del plan: el panel también para editar en Registros, Ahorro y «Por revisar», y la curva de gasto.
 
 **Arreglo de la fase 29: arrastre y carga (v2.23.1, 29 dic 2026) — hecho.** Confirmado por Pau en el iPhone. `?v=` 7.28.0. Visto por Pau en el iPhone: el arrastre iba a tirones,
