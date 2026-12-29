@@ -180,7 +180,7 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
   deshace la última acción). Se oculta a los 8 s (`MS_NOTIFICACION`) o al deslizarla hacia abajo (fase 18.1).
 
 ## Estado actual
-Versión 2.23.1 (fase 29, depósitos en «Mes», y el arreglo del arrastre y la carga), en pruebas en el iPhone; la 2.22 (fase 28, «Por revisar») también. Falta probar el micrófono en el iPhone con la política de contenido.
+Versión 2.23.1 (fase 29, depósitos en «Mes»), hecha. La 2.22 (fase 28, «Por revisar») sigue en pruebas. Falta probar el micrófono en el iPhone con la política de contenido.
 Falta también la fase 28 con el banco real, y medir cuánto tarda en salir una compra (fase 27).
 Las decisiones y las pruebas de cada fase están en `docs/HISTORIAL.md`: cuando aquí pone «Fase N», es allí. Antes de cambiar
 una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la versión y lo pendiente.

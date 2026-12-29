@@ -4,7 +4,7 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
-**Arreglo de la fase 29: arrastre y carga (v2.23.1, 29 dic 2026) — en pruebas en el iPhone.** `?v=` 7.28.0. Visto por Pau en el iPhone: el arrastre iba a tirones,
+**Arreglo de la fase 29: arrastre y carga (v2.23.1, 29 dic 2026) — hecho.** Confirmado por Pau en el iPhone. `?v=` 7.28.0. Visto por Pau en el iPhone: el arrastre iba a tirones,
 la pantalla subía o bajaba sola y «Mes» salía roto al cargar. Causas, medidas en local contra la versión anterior:
 - **La página se deslizaba sola** al coger un depósito de la parte baja, sin mover el dedo (472 px en 1,4 s). Ahora solo si el dedo va hacia el borde, arrancando
   poco a poco, y en píxeles enteros (iOS redondea los decimales).
@@ -17,7 +17,7 @@ la pantalla subía o bajaba sola y «Mes» salía roto al cargar. Causas, medida
 - **Primera carga:** siluetas en Mes, Ahorro y Mis registros (`sin-datos`, `.hueco`) en lugar de guiones y cajas vacías; el botón «Mover depósitos» no sale hasta que hay.
 Las pruebas de la maqueta no lo vieron porque comprobaban el resultado (orden, sin huecos) y no el recorrido: ahora se mide cada fotograma.
 
-**Fase 29 — Depósitos en «Mes» y paleta «Lavanda clara» (v2.23) — en pruebas.** `?v=` 7.27.0. Elegido por Pau y su pareja entre maquetas (29 dic 2026):
+**Fase 29 — Depósitos en «Mes» y paleta «Lavanda clara» (v2.23) — hecha.** Confirmada por Pau en el iPhone, con el arreglo de arriba. `?v=` 7.27.0. Elegido por Pau y su pareja entre maquetas (29 dic 2026):
 cuatro diseños → «Depósitos»; tres paletas → «Lavanda clara»; dos movimientos → «Como el iPhone». Solo cambia la app: ni la hoja, ni Apps Script, ni la API.
 - **Depósitos.** Agua = gastado / total de la categoría si tiene presupuesto (desbordado si te pasas); si no, pagado / total. La cifra es lo
   gastado, no lo previsto: la suma de la lista no tiene por qué dar el «Previsto». Con presupuesto, y el del ahorro, ocupan la fila entera; un estrecho sin
@@ -31,7 +31,7 @@ cuatro diseños → «Depósitos»; tres paletas → «Lavanda clara»; dos movi
   desmarca en el panel, al momento.
 - **Claro:** la cabecera deja de ser casi negra (chocaba con el fondo) y los pasteles se mezclan con blanco, no con gris. El oscuro no cambia.
 Probado en local con el servidor simulado y la v1 real, en claro, oscuro y a 320 px: editar, Deshacer, pagos (también con fallo del servidor), presupuesto,
-ahorro con y sin objetivo, excepciones, arrastres al azar, teclado, cambio de mes y de pestaña a medias, y la fase 28. **Falta el iPhone.**
+ahorro con y sin objetivo, excepciones, arrastres al azar, teclado, cambio de mes y de pestaña a medias, y la fase 28.
 
 **Fase 28 — «Por revisar»: los gastos del banco entran solos (v2.22) — en pruebas.** Decisiones (confirmadas por Pau):
 - **Ningún gasto nuevo se guarda sin que una persona lo diga.** Solo se resuelve solo lo ya conocido: un cargo fijo se marca como pagado y un
