@@ -31,7 +31,6 @@ function irA(vista) {
   cortarMudanza();          // ni los depósitos a medio mover (fase 29)
   cerrarPanel();
   vistaActual = vista;
-  vistaConAgua(vista === 'inicio' || vista === 'ahorro');
   VISTAS.forEach((v) => mostrar('vista-' + v, v === vista));
   window.scrollTo(0, 0);
   document.querySelectorAll('.barra [data-vista]').forEach((b) => {
@@ -144,7 +143,6 @@ function pantallaInicial() {
   if (hayToken) return irA('inicio');
   quitarCarga();
   vistaActual = null;
-  vistaConAgua(false);
   VISTAS.forEach((v) => mostrar('vista-' + v, false));
   cerrarAnadir();
 }
@@ -157,16 +155,15 @@ function aplicarTema(tema) {
   colorDeArriba();
 }
 
-// La barra de estado de iOS toma el color de lo que tiene debajo: el agua o el fondo.
+// La barra de estado de iOS, del color del fondo.
 function colorDeArriba() {
-  const variable = document.body.classList.contains('con-agua') ? '--hondo' : '--fondo';
   document.querySelector('meta[name="theme-color"]').setAttribute('content',
-    getComputedStyle(document.documentElement).getPropertyValue(variable).trim());
+    getComputedStyle(document.documentElement).getPropertyValue('--fondo').trim());
 }
 
 /* ---------- Agua (fase 25) ---------- */
 
-// Tres olas detrás de la primera caja de «Crear», «Mes» y «Ahorro». Es dibujo: los datos siguen escritos encima.
+// Tres olas en la primera tarjeta de «Inicio» y «Ahorro». Es dibujo: los datos siguen escritos encima.
 const OLAS = ['M0 22C60 2 120 2 200 22S340 42 400 22V400H0Z', 'M0 26C50 44 110 44 180 26S320 4 400 26V400H0Z',
   'M0 20C70 34 150 6 220 20S350 36 400 20V400H0Z'];
 
@@ -206,11 +203,6 @@ function moverOlas() {
     if (y > 600) return;
     document.querySelectorAll('.ola').forEach((o, i) => { o.style.transform = 'translateY(' + (y * FRENO_OLAS[i % 3]).toFixed(1) + 'px)'; });
   });
-}
-
-function vistaConAgua(si) {
-  document.body.classList.toggle('con-agua', si);
-  colorDeArriba();
 }
 
 // Un importe largo (12.345,67 € o negativo) baja un punto de tamaño para caber en una línea.

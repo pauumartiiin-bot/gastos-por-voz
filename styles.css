@@ -1,85 +1,79 @@
-/* Gastos por voz — estilos. Paleta "Lavanda y ciruela" (el claro, «Lavanda clara», fase 29). Los colores son variables: el tema oscuro solo cambia sus valores.
-   Diseño «agua y cristal» (fase 25): lo que flota es de cristal y lo que se pulsa tiene relieve. El agua de la cabecera es
-   un dato: en «Mes», la parte del ingreso que queda; en «Ahorro», lo que se lleva del objetivo (nivelar() en app.js). */
+/* Gastos por voz — estilos. Paleta «Dúo» (fase 36): lavanda para todo y rosa solo para el ahorro, lo que falta por pagar y los avisos. Los colores son
+   variables: el tema oscuro («Medianoche») solo cambia sus valores. Diseño «Calma»: el fondo es liso y el color está en los datos. El agua es
+   un dato: en «Inicio», la parte del ingreso que queda; en «Ahorro», lo que se lleva del objetivo (nivelar() en app.js). */
 
 :root {
-  --fondo: #F6F3FC;
+  --fondo: #F8F7FC;
   --solido: #FFFFFF;                        /* campos, casillas y lo que no puede transparentar */
   --superficie: rgba(255, 255, 255, 0.8);   /* tarjetas: sobre el fondo */
   --cristal: rgba(255, 255, 255, 0.9);      /* lo que flota: sobre el agua o sobre otras tarjetas */
   --filo: #FFFFFF;
-  --texto: #2A2440;
-  --secundario: #5E5675;
-  --borde: rgba(84, 64, 154, 0.17);
-  --primario: #6650B0;
+  --texto: #28233E;
+  --secundario: #585470;
+  --borde: rgba(79, 59, 141, 0.17);
+  --primario: #5F48A6;
   --sobre-primario: #FFFFFF;
-  --primario-suave: #ECE6FB;
-  --primario-tinta: #54409A;
-  --acento: #A8436A;
-  --acento-suave: #FBE4EC;
-  --acento-tinta: #96365B;
-  --error: #A3214B;
-  --prim-rgb: 102, 80, 176;
-  --acento-rgb: 168, 67, 106;
+  --primario-suave: #E9E6FD;
+  --primario-tinta: #4F3B8D;
+  --acento: #A34269;
+  --acento-suave: #FCE4EB;
+  --acento-tinta: #8B2F55;
+  --error: #A0233F;
+  --prim-rgb: 95, 72, 166;
+  --acento-rgb: 163, 66, 105;
   --sombra-tarjeta: 0 12px 26px -18px rgba(50, 30, 90, 0.45), 0 1px 2px rgba(50, 30, 90, 0.07);
   --luz: #FFFFFF;                           /* relieve: luz arriba a la izquierda y sombra abajo a la derecha */
-  --sombra: #E3DDF0;
-  --hondo: #EAE3FC;                         /* cabecera con agua: del fondo a la ola de delante */
-  --ola-1: #D9CDF8;
-  --ola-2: #C6B7F3;
-  --ola-3: #B09DEA;
-  --sobre-agua: #2A2440;                    /* texto sobre el agua, y sus cristales */
-  --sobre-agua-error: #A3214B;
+  --sombra: #DFDEEC;
+  --hondo: #E9E6FD;                         /* la tarjeta del agua, vacía; y las tres olas, de atrás adelante */
+  --ola-1: #D3CDF9;
+  --ola-2: #C0B7F4;
+  --ola-3: #A99CEB;
+  --sobre-agua: #28233E;                    /* texto sobre el agua, y sus cristales */
+  --sobre-agua-error: #A0233F;
   --cristal-agua: rgba(255, 255, 255, 0.62);
   --filo-agua: #FFFFFF;
-  --sombra-agua: 0 10px 22px -16px rgba(60, 40, 130, 0.6);
-  --sello: rgba(84, 64, 154, 0.14);
-  --mancha-1: #ECE5FD;
-  --mancha-2: #FBEAF1;
-  --mancha-3: #EEF0FD;
-  --ahorro-atras: #FADCE7;                  /* el depósito del ahorro */
-  --ahorro-delante: #F4B9CE;
+  --sombra-agua: 0 10px 22px -16px rgba(60, 40, 130, 0.45);
+  --sello: rgba(79, 59, 141, 0.14);
+  --ahorro-atras: #FCDDE6;                  /* el depósito del ahorro */
+  --ahorro-delante: #F7B7CC;
   --degradado: linear-gradient(135deg, var(--primario), var(--acento));
   color-scheme: light;
 }
 
 :root[data-tema="oscuro"] {
-  --fondo: #1E1929;
-  --solido: #241D33;
-  --superficie: rgba(255, 255, 255, 0.065);
-  --cristal: rgba(38, 30, 54, 0.78);
-  --filo: rgba(255, 255, 255, 0.17);
-  --texto: #EEE9F3;
-  --secundario: #C0B8CD;
-  --borde: rgba(255, 255, 255, 0.16);
-  --primario: #A99BE0;
-  --sobre-primario: #15121F;
-  --primario-suave: #2E2747;
-  --primario-tinta: #BDB1EC;
-  --acento: #E28AA5;
-  --acento-suave: #3D2230;
-  --acento-tinta: #EBA2B8;
-  --error: #F2A0AE;
-  --prim-rgb: 169, 155, 224;
-  --acento-rgb: 226, 138, 165;
-  --sombra-tarjeta: 0 14px 28px -14px #000, inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  --luz: #2D263C;
-  --sombra: #0E0B15;
-  --hondo: #17102C;
-  --ola-1: #33275E;
-  --ola-2: #4C3059;
-  --ola-3: #652B45;
+  --fondo: #0F0922;
+  --solido: #1C1435;
+  --superficie: #1C1435;
+  --cristal: rgba(28, 20, 53, 0.88);
+  --filo: rgba(255, 255, 255, 0.1);
+  --texto: #F0EFF7;
+  --secundario: #BAB7CE;
+  --borde: rgba(255, 255, 255, 0.13);
+  --primario: #B3A5F6;
+  --sobre-primario: #120E22;
+  --primario-suave: #2D2844;
+  --primario-tinta: #C4BBF8;
+  --acento: #F5A1BD;
+  --acento-suave: #45202E;
+  --acento-tinta: #F3B2C7;
+  --error: #F7A3AA;
+  --prim-rgb: 179, 165, 246;
+  --acento-rgb: 245, 161, 189;
+  --sombra-tarjeta: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 12px 26px -16px rgba(0, 0, 0, 0.7);
+  --luz: #221E36;
+  --sombra: #04030C;
+  --hondo: #241749;
+  --ola-1: #38246D;
+  --ola-2: #483088;
+  --ola-3: #5A3FA6;
   --sobre-agua: #FFFFFF;
-  --sobre-agua-error: #FFC6D3;
-  --cristal-agua: linear-gradient(155deg, rgba(255, 255, 255, 0.19), rgba(255, 255, 255, 0.08) 55%);
+  --sobre-agua-error: #FEC7CB;
+  --cristal-agua: linear-gradient(155deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05) 60%);
   --filo-agua: rgba(255, 255, 255, 0.34);
-  --sombra-agua: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 14px 26px -14px rgba(10, 0, 30, 0.6);
+  --sombra-agua: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 14px 26px -16px rgba(0, 0, 0, 0.6);
   --sello: rgba(20, 5, 45, 0.42);
-  --ahorro-atras: color-mix(in oklab, #E28AA5 30%, #241D33);
-  --ahorro-delante: color-mix(in oklab, #E28AA5 48%, #241D33);
-  --mancha-1: #37276B;
-  --mancha-2: #552440;
-  --mancha-3: #1F345C;
+  --ahorro-atras: #5B2D45;
+  --ahorro-delante: #8C446A;
   color-scheme: dark;
 }
 
@@ -89,7 +83,6 @@
 
 html, body { margin: 0; }
 html { background: var(--fondo); }
-html:has(body.con-agua) { background: var(--hondo); }   /* la franja del reloj del iPhone, del color del agua */
 
 /* Que se comporte como una app, no como una web: sin zoom por doble toque ni pellizco,
    sin rebote elástico y sin seleccionar texto o abrir menús al mantener pulsado un botón. */
@@ -124,25 +117,18 @@ button:disabled { cursor: default; opacity: 0.5; }
 #vista-inicio, #vista-ahorro { gap: 16px; }
 #vista-registros { gap: 20px; }
 
-/* Fondo: tres manchas de color muy suaves, para que las tarjetas tengan algo que dejar pasar */
-.manchas { position: fixed; z-index: -1; inset: -10vh -20vw; background: var(--fondo); overflow: hidden; pointer-events: none; }
-.manchas i { position: absolute; width: 90vmax; height: 90vmax; border-radius: 50%; background: radial-gradient(closest-side, var(--mancha), transparent); }
-.manchas i:nth-child(1) { right: -30vmax; top: 8vmax; --mancha: var(--mancha-2); }
-.manchas i:nth-child(2) { left: -34vmax; top: 24vmax; --mancha: var(--mancha-1); }
-.manchas i:nth-child(3) { right: -26vmax; bottom: -40vmax; --mancha: var(--mancha-3); }
-
 /* ---------- Agua (fase 25) ---------- */
 
-/* La primera caja de «Crear», «Mes» y «Ahorro» llega a los bordes y pasa por detrás del título. --nivel lo pone app.js. */
+/* La primera tarjeta de «Inicio» y «Ahorro» es el depósito grande: el único sitio con agua fuera de los datos. --nivel lo pone app.js. */
 .con-marea {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  margin: calc(-94px - env(safe-area-inset-top)) max(-16px, calc(50% - 50vw)) 0;
-  padding: calc(106px + env(safe-area-inset-top)) 22px 76px;
-  border-radius: 0 0 34px 34px;
+  padding: 26px 18px 20px;
+  border-radius: 30px;
   background: var(--hondo);
   color: var(--sobre-agua);
+  box-shadow: var(--sombra-tarjeta);
 }
 .marea { position: absolute; z-index: -1; inset: 0; }
 .ola {
@@ -159,21 +145,14 @@ button:disabled { cursor: default; opacity: 0.5; }
 .ola:nth-child(2) { fill: var(--ola-2); height: calc(var(--nivel, 20%) + 74px); }
 .marea.seca .ola { height: 0; }   /* mes en negativo: no queda agua */
 /* Cristal sobre el agua: deja ver el nivel, desenfocado */
-.con-marea .mes-cifras, .con-marea .ahorro-desglose, .con-agua .cabecera .icono-btn, .con-marea .icono-btn {
+.con-marea .mes-cifras, .con-marea .ahorro-desglose, .con-marea .icono-btn {
   background: var(--cristal-agua);
   border: 1px solid var(--filo-agua);
   box-shadow: var(--sombra-agua);
   -webkit-backdrop-filter: blur(9px) saturate(1.3);
   backdrop-filter: blur(9px) saturate(1.3);
 }
-.con-marea .icono-btn, .con-agua .cabecera .icono-btn { color: var(--sobre-agua); }
-/* Lo primero que hay debajo monta sobre el agua */
-#zona-depositos, #ahorro-objetivo { position: relative; margin-top: -58px; }
-#ahorro-objetivo, #bandeja-inicio > .tarjeta {
-  background: var(--cristal);
-  -webkit-backdrop-filter: blur(16px) saturate(1.5);
-  backdrop-filter: blur(16px) saturate(1.5);
-}
+.con-marea .icono-btn { color: var(--sobre-agua); }
 @media (prefers-reduced-motion: reduce) { .ola { transition: none; } }
 /* Con «Reducir transparencia» en el móvil, todo opaco */
 @media (prefers-reduced-transparency: reduce) { :root, :root[data-tema="oscuro"] { --superficie: var(--solido); --cristal: var(--solido); } }
@@ -192,7 +171,6 @@ button:disabled { cursor: default; opacity: 0.5; }
 /* ---------- Cabecera ---------- */
 
 .cabecera { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 0; }
-.con-agua .cabecera { color: var(--sobre-agua); }
 .cabecera h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
 
 .icono-btn {
@@ -235,17 +213,17 @@ button:disabled { cursor: default; opacity: 0.5; }
   width: 120px;
   height: 120px;
   border-radius: 50%;
-  border: 7px solid #EFE7F2;
+  border: 7px solid #EBE9F7;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 28%, #FFFFFF, #DDD0E4);
-  color: #3F3068;
-  box-shadow: 0 9px 0 #A393AD, 0 26px 34px -6px rgba(10, 0, 30, 0.65);
+  background: radial-gradient(circle at 50% 28%, #FFFFFF, #D7D4EA);
+  color: #3E316D;
+  box-shadow: 0 9px 0 #9D97BD, 0 26px 34px -6px rgba(10, 0, 30, 0.65);
   transition: transform 0.12s, box-shadow 0.12s;
 }
 /* Se hunde al tocarlo y sigue hundido mientras graba */
-.btn-grabar:active, .btn-grabar.grabando { transform: translateY(8px); box-shadow: 0 1px 0 #A393AD, 0 8px 14px -4px rgba(10, 0, 30, 0.6); }
+.btn-grabar:active, .btn-grabar.grabando { transform: translateY(8px); box-shadow: 0 1px 0 #9D97BD, 0 8px 14px -4px rgba(10, 0, 30, 0.6); }
 .btn-grabar.grabando { color: #87395A; }
 .btn-grabar svg { width: 46px; height: 46px; }
 .btn-grabar .icono-parar { display: none; }
@@ -280,9 +258,6 @@ button:disabled { cursor: default; opacity: 0.5; }
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-#estado-mes:not(.error), #estado-ahorro:not(.error) { top: calc(env(safe-area-inset-top) + 44px); }   /* su caja empieza un poco más arriba */
-.con-marea .estado { color: var(--sobre-agua); }
-.con-marea .estado.error { color: var(--sobre-agua-error); }
 .grabar .estado { font-size: 16px; font-weight: 600; }
 
 /* ---------- Tarjetas ---------- */
@@ -762,20 +737,14 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .deposito .agua svg { position: absolute; left: 0; bottom: 0; width: 100%; height: calc(100% + 8px); fill: var(--agua-delante); }
 .deposito .agua svg:first-child { height: calc(100% + 18px); fill: var(--agua-atras); }
 
-/* Tonos (depositos.js). En claro, tres lilas; en oscuro, los de la paleta mezclados con la tarjeta. */
-.tono-0, .tono-3, .tono-6 { --tono: #D3C6F6; }
-.tono-1, .tono-4, .tono-7 { --tono: #EBCFEA; }
-.tono-2, .tono-5, .tono-8 { --tono: #DFD6FB; }
-[data-tema="oscuro"] .deposito { --agua-atras: color-mix(in oklab, var(--tono) 22%, var(--solido)); --agua-delante: color-mix(in oklab, var(--tono) 38%, var(--solido)); }
-[data-tema="oscuro"] .tono-0 { --tono: #A99BE0; }
-[data-tema="oscuro"] .tono-1 { --tono: #5E4C9C; }
-[data-tema="oscuro"] .tono-2 { --tono: #A34A67; }
-[data-tema="oscuro"] .tono-3 { --tono: #E28AA5; }
-[data-tema="oscuro"] .tono-4 { --tono: #D2C8F2; }
-[data-tema="oscuro"] .tono-5 { --tono: #7666B0; }
-[data-tema="oscuro"] .tono-6 { --tono: #9A5C86; }
-[data-tema="oscuro"] .tono-7 { --tono: #F3C3D0; }
-[data-tema="oscuro"] .tono-8 { --tono: #7D5490; }
+/* Tonos (depositos.js): tres lavandas. No se mezclan con el fondo oscuro, que los volvería grises: tienen los suyos. */
+.tono-0, .tono-3, .tono-6 { --tono: #CFC8F8; }
+.tono-1, .tono-4, .tono-7 { --tono: #DCD8F9; }
+.tono-2, .tono-5, .tono-8 { --tono: #E6E3FB; }
+[data-tema="oscuro"] .deposito { --agua-atras: color-mix(in oklab, var(--tono) 55%, var(--solido)); }
+[data-tema="oscuro"] :is(.tono-0, .tono-3, .tono-6) { --tono: #583FA0; }
+[data-tema="oscuro"] :is(.tono-1, .tono-4, .tono-7) { --tono: #4D3A88; }
+[data-tema="oscuro"] :is(.tono-2, .tono-5, .tono-8) { --tono: #423571; }
 .deposito.deposito-ahorro { --agua-atras: var(--ahorro-atras); --agua-delante: var(--ahorro-delante); }
 .deposito-ahorro .deposito-boton { min-height: 148px; padding-right: 80px; }
 
@@ -910,7 +879,7 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
   pointer-events: none;
 }
 .con-teclado .panel, .con-teclado .panel * { touch-action: none; }   /* lo desliza sujetarFondo */
-.panel::backdrop { background: rgba(20, 8, 40, 0.5); }
+.panel::backdrop { background: rgba(16, 10, 35, 0.5); }
 .panel-agarre { position: relative; display: flex; align-items: center; gap: 12px; padding: 28px 0 16px; touch-action: none; }
 .panel-agarre::before { content: ""; position: absolute; top: 11px; left: 50%; width: 42px; height: 5px; margin-left: -21px; border-radius: 9px; background: var(--borde); }
 .panel h3 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; outline: none; }
@@ -1035,9 +1004,9 @@ body { overflow-x: clip; }   /* al mover, los frascos salen de su fila */
 .dia-importe { font-size: 13px; letter-spacing: -0.04em; white-space: nowrap; }
 .agua-dia { position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: var(--nivel-dia); }
 .agua-dia svg { position: absolute; left: 0; bottom: 0; width: 100%; height: calc(100% + 2px); fill: var(--agua-dia); }
-.pagado { --agua-dia: #CFC1F6; }
+.pagado { --agua-dia: #CDC6FC; }
 .por-pagar { --agua-dia: var(--ahorro-delante); }
-[data-tema="oscuro"] .pagado { --agua-dia: #5D5090; }
+[data-tema="oscuro"] .pagado { --agua-dia: #583FA0; }
 .cal-clave { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 4px; font-size: 14px; }
 .cal-clave i { display: inline-block; width: 13px; height: 13px; margin-right: 7px; border-radius: 4px; vertical-align: -1px; background: var(--agua-dia); }
 /* El día de la nómina: desde ahí, el gasto ya cuenta para el mes de presupuesto siguiente */
@@ -1058,9 +1027,9 @@ body { overflow-x: clip; }   /* al mover, los frascos salen de su fila */
 .con-ficha .panel-nombre { display: flex; align-items: center; gap: 12px; }
 .panel-nombre label { flex: 1; min-width: 0; }
 .panel-nombre small { display: block; font-size: 13px; color: var(--secundario); }
-.emblema { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 16px; background: var(--tono); color: #2A2440; }
+.emblema { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 16px; background: var(--tono); color: #28233E; }
 .emblema svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-[data-tema="oscuro"] .emblema { background: color-mix(in oklab, var(--tono) 45%, var(--solido)); color: var(--texto); }
+[data-tema="oscuro"] .emblema { color: #FFFFFF; }
 .ficha-nombre { display: flex; align-items: center; gap: 4px; }
 .ficha-nombre input { max-width: calc(100% - 20px); padding: 2px 0; border: 0; border-bottom: 1.5px solid transparent; background: none; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; outline: none; text-overflow: ellipsis; }
 .ficha-nombre input:focus { border-bottom-color: var(--primario); }
@@ -1185,7 +1154,7 @@ details[open] > summary > .cajon-flecha { margin-top: 5px; transform: rotate(225
 /* ---------- Pantalla de carga (fase 35) ---------- */
 
 /* Si el código no llegara a quitarla, se va sola a los 20 s */
-.carga { position: fixed; inset: 0; z-index: 200; overflow: hidden; display: grid; place-items: center; background: var(--hondo); color: var(--sobre-agua); transition: opacity 0.3s; animation: carga-fuera 0.4s 20s forwards; }
+.carga { position: fixed; inset: 0; z-index: 200; overflow: hidden; display: grid; place-items: center; background: var(--fondo); color: var(--sobre-agua); transition: opacity 0.3s; animation: carga-fuera 0.4s 20s forwards; }
 .carga.fuera { opacity: 0; pointer-events: none; }
 @keyframes carga-fuera { to { opacity: 0; visibility: hidden; } }
 .carga-agua { position: absolute; inset: 0; transform: translateY(88%); animation: sube 4s cubic-bezier(0.2, 0.7, 0.3, 1) forwards; }

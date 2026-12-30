@@ -4,6 +4,18 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
+**Fase 36 — «Calma»: fondo liso y paleta «Dúo» (v2.30) — en pruebas en el iPhone.** `?v=` 7.35.0. Solo aspecto. Pedida por Pau: acotar los tonos manteniendo la esencia. Se decidió en cinco pasos, siempre sobre
+la app completa con datos inventados: cuatro paletas (Dúo, Lavanda, Ciruela y Bruma) → Dúo; tres fondos (Calma, Orilla y Marea) y tres diseños más (Gota, Inmersión y Trazo) → Calma; y tres noches
+(Medianoche, Carbón y Penumbra) → Medianoche.
+- **El problema, medido:** en claro casi todo era violeta y rosa, pero en oscuro convivían seis familias de color (azul marino, violeta, malva, rosa, vino…) y la cabecera se volvía granate. Y el fondo hacía tres
+  cosas a la vez: manchas difuminadas, una cabecera de otro color y el corte entre las dos.
+- **Calma:** fuera las manchas y la cabecera a sangre. El agua queda en una tarjeta. `vistaConAgua`, `.con-agua` y `.manchas` desaparecen; la barra de estado va siempre del color del fondo.
+- **Dúo:** el rosa significa siempre lo mismo (ahorro, por pagar, avisos). Los depósitos usan tres lavandas, no rosas.
+- **Medianoche:** los tonos oscuros salían de mezclar el claro con la tarjeta, y se volvían grises o marrones. Ahora cada uno está elegido para ese fondo.
+- Los colores salen de una regla (un tono principal, uno de apoyo y su fuerza, en OKLCH), y un programa comprobó el contraste de los pares de texto y fondo: mínimo 6,0 en claro y 5,0 en oscuro.
+- «Actualizando…» sale de la tarjeta del agua, que lo recortaba, y se queda en la línea del título. El icono de la app no cambia.
+Probado en local: la batería completa, en claro y en oscuro, y el mes en negativo.
+
 **Fase 35 — Abrir y guardar sin esperar (v2.29) — hecha.** Confirmada por Pau en el iPhone: va bien; solo la primera vez tarda un poco, así que el *service worker* queda sin hacer. `?v=` 7.34.0. Pedida por Pau: que cargue todo lo rápido que se pueda, y una pantalla de carga en vez de Inicio sin datos. Elegidas cuatro
 mejoras de una lista medida; quedan fuera, por ahora, el *service worker* (se verá después), calcular el mes en la app (habría dos sitios calculando) y cambiar de servidor. Sin migración.
 - **La copia** (`datos.js`): lo último que se vio se guarda en el móvil y se enseña al abrir, con «Actualizando…», mientras llega lo de ahora. Se borra al quitar o cambiar el token (y la página se recarga, para
