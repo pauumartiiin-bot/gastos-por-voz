@@ -897,6 +897,14 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .panel[open] { transform: translateY(var(--bajada, 0)); }
 @starting-style { .panel[open] { transform: translateY(100%); } }
 .panel.arrastrando { transition: none; }
+/* Con el teclado de iOS, entre el borde de arriba y el teclado (ajustarAlTeclado, en app.js) */
+.con-teclado .panel {
+  top: var(--visto-arriba);
+  bottom: calc(100% - var(--visto-arriba) - var(--visto-alto));
+  max-height: calc(var(--visto-alto) - env(safe-area-inset-top) - 8px);
+  padding-bottom: 16px;
+  scroll-padding: 12px;
+}
 .panel::backdrop { background: rgba(20, 8, 40, 0.5); }
 .panel-agarre { position: relative; display: flex; align-items: center; gap: 12px; padding: 28px 0 16px; touch-action: none; }
 .panel-agarre::before { content: ""; position: absolute; top: 11px; left: 50%; width: 42px; height: 5px; margin-left: -21px; border-radius: 9px; background: var(--borde); }
