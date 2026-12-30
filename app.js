@@ -1531,18 +1531,59 @@ function prepararPanel(panel, agarre, alCerrar) {
   sujetarFondo(panel);
 }
 
-// Con un panel abierto, la página de detrás no se mueve. En iOS no basta el CSS: con el teclado fuera, lo que el panel no puede
-// deslizar se lo lleva la página. Aquí se corta todo gesto que no vaya a deslizar el propio panel.
+// Con un panel abierto, la página de detrás no se mueve. Sin teclado basta con cortar el gesto que el panel no puede usar. Con el
+// teclado de iOS, no: cualquier gesto que se le deje al navegador puede mover también la página. Ahí no se le deja ninguno, y el
+// panel lo desliza este código, con su inercia.
+const FRENO_MS = 325;   // cuánto dura la inercia; la de iOS es parecida
+
 function sujetarFondo(panel) {
-  let y = 0;
-  panel.addEventListener('touchstart', (e) => { y = e.touches[0].clientY; }, { passive: true });
+  let inicio = null;   // { y, posicion } al apoyar el dedo
+  let ultimo = null;   // { y, t } del último movimiento
+  let velocidad = 0;   // px por ms
+  let bucle = 0;
+
+  panel.addEventListener('touchstart', (e) => {
+    cancelAnimationFrame(bucle);
+    const y = e.touches[0].clientY;
+    inicio = { y, posicion: panel.scrollTop };
+    ultimo = { y, t: e.timeStamp };
+    velocidad = 0;
+  }, { passive: true });
+
   panel.addEventListener('touchmove', (e) => {
-    if (!e.cancelable) return;   // ya se está deslizando el panel
-    const dedo = e.touches[0].clientY;
-    const fuera = y < panel.getBoundingClientRect().top;
-    const queda = dedo < y ? panel.scrollHeight - panel.clientHeight - panel.scrollTop : panel.scrollTop;
-    if (fuera || queda < 1) e.preventDefault();
+    if (!inicio || !e.cancelable) return;
+    const y = e.touches[0].clientY;
+    const fuera = inicio.y < panel.getBoundingClientRect().top || e.target.closest('.panel-agarre');
+    if (!document.documentElement.classList.contains('con-teclado')) {
+      const queda = y < inicio.y ? panel.scrollHeight - panel.clientHeight - panel.scrollTop : panel.scrollTop;
+      if (fuera || queda < 1) e.preventDefault();
+      return;
+    }
+    e.preventDefault();
+    if (fuera) return;
+    panel.scrollTop = inicio.posicion + inicio.y - y;
+    const ms = e.timeStamp - ultimo.t;
+    if (ms > 0) velocidad = (ultimo.y - y) / ms;
+    ultimo = { y, t: e.timeStamp };
   }, { passive: false });
+
+  panel.addEventListener('touchend', (e) => {
+    const parado = !ultimo || e.timeStamp - ultimo.t > 60;   // se detuvo antes de levantar el dedo
+    inicio = null;
+    if (parado || !velocidad) return;
+    let posicion = panel.scrollTop;
+    let antes = performance.now();
+    const seguir = (ahora) => {
+      const ms = Math.max(0, ahora - antes);
+      antes = ahora;
+      posicion += velocidad * ms;
+      velocidad *= Math.exp(-ms / FRENO_MS);
+      panel.scrollTop = posicion;
+      const tope = posicion < 0 || posicion > panel.scrollHeight - panel.clientHeight;
+      if (panel.open && !tope && Math.abs(velocidad) > 0.02) bucle = requestAnimationFrame(seguir);
+    };
+    bucle = requestAnimationFrame(seguir);
+  });
 }
 
 // El teclado de iOS se pone encima de la página sin encogerla. El panel se ajusta a lo que queda a la vista, para poder llegar a

@@ -4,13 +4,16 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
-**Arreglo de la fase 31: el fondo se movía con el teclado abierto (v2.25.1) — falta confirmarlo en el iPhone.** `?v=` 7.30.1. Visto por Pau al editar un ahorro: con el teclado
+**Arreglo de la fase 31: el fondo se movía con el teclado abierto (v2.25.2) — falta confirmarlo en el iPhone.** `?v=` 7.30.2. Visto por Pau al editar un ahorro: con el teclado
 fuera, al deslizar dentro del panel se deslizaba la página de detrás.
 - **Por qué:** iOS pone el teclado encima de la página sin encogerla, así que el panel quedaba medio tapado, y deja arrastrarlo todo para llegar a lo de abajo; ahí no vale
   `overflow: hidden`.
-- **`sujetarFondo`** corta todo gesto que no vaya a deslizar el propio panel. **`ajustarAlTeclado`** (con `visualViewport`) coloca el panel entre el borde de arriba y el
-  teclado: sin eso, al cortar el gesto no se podría llegar a «Guardar». Vale para los dos paneles, también el de dictar y añadir.
-- Medido en local imitando el teclado y quitando los bloqueos de CSS que iOS no respeta: antes, 590 px de fondo; ahora, 0. Lo imitado no es un iPhone: falta el de verdad.
+- **`ajustarAlTeclado`** (con `visualViewport`) coloca el panel entre el borde de arriba y el teclado: sin eso, al bloquear el fondo no se podría llegar a «Guardar».
+- **Primer intento (7.30.1), no bastó en el iPhone:** cortar solo los gestos que el panel no podía usar. En la prueba el fondo no se movía, pero al navegador le seguían llegando
+  27 de 87 movimientos del dedo, y en iOS cualquiera de ellos puede mover la página.
+- **Segundo (7.30.2):** con el teclado abierto no le llega ninguno (0 de 89): **`sujetarFondo`** los corta todos y desliza el panel, con inercia. Sin teclado, el deslizamiento
+  sigue siendo el del navegador.
+Lección: la prueba medía el resultado en Chromium, que no tiene ese comportamiento. Ahora mide la causa (cuántos gestos se le dejan al navegador), que vale igual en los dos.
 
 **Fase 31 — Un solo panel para editar (v2.25) — hecha.** Confirmada por Pau en el iPhone, salvo lo del teclado (arriba). `?v=` 7.30.0. Lo que quedaba del plan de la 30: en Registros, Ahorro y «Por revisar» el editor se
 abría dentro de la lista y empujaba lo demás. Ahora sube en el mismo panel que en Inicio y Mes. Solo cambia la app; los campos y las reglas de cada editor son los mismos.
