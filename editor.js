@@ -161,7 +161,7 @@ function cabeceraFicha({ nombre, aspecto, alCambiar }) {
  * etiqueta: un gasto puntual, o una regla que este mes no se cobra. pagado: la casilla, si la lleva.
  *
  * Si cambia el importe, se elige a qué meses afecta (guardar_registro): solo ese (una excepción), desde ese (un cambio de precio) o todos
- * (una corrección). Las veces no tienen «desde». Y lo que ese mes tenía distinto se quita con las dos últimas: si no, lo taparía.
+ * (una corrección). Cada cuántos meses se cobra (fase 37) vale siempre desde un día, el del próximo cobro, y con él todo lo demás. Las veces no tienen «desde». Y lo que ese mes tenía distinto se quita con las dos últimas: si no, lo taparía.
  */
 function editorRegistro(r, hoja, donde = {}, pagado = null) {
   const esRec = hoja === 'Recurrentes';
@@ -174,15 +174,29 @@ function editorRegistro(r, hoja, donde = {}, pagado = null) {
     nombre: r.concepto, categoria: r.categoria, fecha: r.fecha,
     importe: exc && exc.importe != null && !exc.importes ? exc.importe : r.importe,
     importes: (exc && exc.importes) || null,
-    veces: exc && exc.veces != null ? exc.veces : habituales
+    veces: exc && exc.veces != null ? exc.veces : habituales,
+    cada: cadaDe(r)
   };
   const b = { ...hay, ambito: mes ? 'solo' : 'desde', desde: donde.fecha || registros.hoy };   // lo que se está escribiendo
 
-  const cuantas = () => (conVeces ? b.veces : r.frecuencia === 'semanal' && donde.linea ? donde.linea.veces : 1);
+  const conRitmo = esRec && !esPresupuesto && r.frecuencia !== 'semanal';
+  const cambiaRitmo = () => b.cada !== hay.cada;
+  const cuantas = () => (conVeces ? (b.cada === 12 && cambiaRitmo() ? 1 : b.veces) : r.frecuencia === 'semanal' && donde.linea ? donde.linea.veces : 1);
   const cambiaCuanto = () => String(b.importes) !== String(hay.importes) || (!b.importes && b.importe !== hay.importe) || b.veces !== hay.veces;
   const cambiaTexto = () => b.nombre !== hay.nombre || b.categoria !== hay.categoria || b.fecha !== hay.fecha;
   const texto = (importe, veces, importes) => (veces === 0 ? 'no se cobra' : importes ? importes.map(eurosCortos).join(' + ')
     : (veces > 1 ? veces + ' × ' : '') + (importe == null ? '…' : eurosCortos(importe)));
+
+  // Otro ritmo es otra regla desde ese día: parte de lo habitual, no de lo que este mes tenga distinto. Si se vuelve al de antes, también se deshace eso.
+  function elegirRitmo(cada) {
+    const era = cambiaRitmo();
+    b.cada = cada;
+    if (era === cambiaRitmo()) return;
+    const [de, a] = era ? [{ importe: r.importe, veces: habituales }, hay] : [hay, { importe: r.importe, veces: habituales }];
+    if (b.importe === de.importe || b.importes) b.importe = a.importe;
+    if (b.veces === de.veces || b.veces === 0) b.veces = a.veces;
+    b.importes = era ? a.importes : null;
+  }
 
   const ambitos = () => {
     const l = mes ? [['solo', 'Solo ' + mes]] : [];
@@ -208,7 +222,8 @@ function editorRegistro(r, hoja, donde = {}, pagado = null) {
       return queda >= 0 ? 'Gastado ' + euros(donde.gastado) + ' · quedarían ' + euros(queda) : 'Ya has gastado ' + euros(donde.gastado) + ': te pasas ' + euros(-queda);
     }
     if (cuantas() > 1) return cuantas() + (conVeces ? ' veces = ' : ' semanas = ') + euros(sumaDe([b.importe * cuantas()])) + ' al mes';
-    return b.importe !== hay.importe ? 'Antes ' + euros(hay.importe) : '';
+    const antes = cambiaRitmo() ? r.importe : hay.importe;
+    return b.importe !== antes ? 'Antes ' + euros(antes) : '';
   }
   const bajo = crear('p', 'bajo-cifra');
 
@@ -229,7 +244,7 @@ function editorRegistro(r, hoja, donde = {}, pagado = null) {
       partes.push(campoImporte({ id: 'ficha-importe', valor: b.importe == null ? r.importe : b.importe, paso: esPresupuesto ? 10 : 1, que: 'Importe', clase: 'cifra',
         alCambiar: (n) => { b.importe = n; refrescar(); } }), bajo);
     } else partes.push(crear('strong', 'cifra-total', '—'), bajo);
-    if (mes && cuantas() > 1) partes.splice(b.importes ? 2 : partes.length, 0, botonesOpcion([[false, 'Todas iguales'], [true, 'Cada una distinta']], !!b.importes, (distintas) => {
+    if (mes && !cambiaRitmo() && cuantas() > 1) partes.splice(b.importes ? 2 : partes.length, 0, botonesOpcion([[false, 'Todas iguales'], [true, 'Cada una distinta']], !!b.importes, (distintas) => {
       b.importes = distintas ? hay.importes && hay.importes.length === cuantas() ? hay.importes.slice() : Array(cuantas()).fill(b.importe || r.importe) : null;
       pintarCuanto();
       refrescar();
@@ -238,9 +253,31 @@ function editorRegistro(r, hoja, donde = {}, pagado = null) {
     zonaCifra.replaceChildren(...partes);
   }
 
+  // Se crea una vez: si se repintara al elegir, el desplegable perdería el foco.
+  function crearFilaRitmo() {
+    const opciones = [...new Set([1, 2, 3, 4, 6, 12, hay.cada])].sort((x, y) => x - y);
+    const ritmo = selectorDe('ficha-cada', opciones.map((n) => [String(n), textoRitmo(n)]), String(b.cada));
+    ritmo.addEventListener('change', () => {
+      elegirRitmo(Number(ritmo.value));
+      b.proximo = proximoCobro(r, b.cada, registros.hoy);
+      pintarCuanto();
+      pintarFilas();
+      refrescar();
+    });
+    return filaDato('Se cobra', ritmo);
+  }
+  const fijas = [pagado, conRitmo && crearFilaRitmo()].filter((f) => f);
+  const lista = listaFilas(fijas);
+  zonaFilas.append(lista);
+
   function pintarFilas() {
-    const filas = [pagado];
-    if (conVeces) {
+    const filas = [];
+    if (cambiaRitmo()) {
+      const f = campoFecha('ficha-proximo', b.proximo, r.inicio <= registros.hoy ? r.inicio : registros.hoy, r.fin || sumarDias(registros.hoy, 730));
+      f.addEventListener('change', () => { b.proximo = f.value || b.proximo; refrescar(); });
+      filas.push(filaDato('Próximo cobro', f));
+    }
+    if (conVeces && !(cambiaRitmo() && b.cada === 12)) {
       const paso = crear('div', 'paso');
       const mover = (d) => () => {
         b.veces += d;
@@ -251,7 +288,7 @@ function editorRegistro(r, hoja, donde = {}, pagado = null) {
       };
       const cuenta = crear('strong', null, String(b.veces));
       cuenta.setAttribute('aria-live', 'polite');
-      paso.append(botonRedondo('−', 'Una vez menos', mover(-1), b.veces <= (mes ? 0 : 1)), cuenta, botonRedondo('+', 'Una vez más', mover(1), b.veces >= 10));
+      paso.append(botonRedondo('−', 'Una vez menos', mover(-1), b.veces <= (mes && !cambiaRitmo() ? 0 : 1)), cuenta, botonRedondo('+', 'Una vez más', mover(1), b.veces >= 10));
       filas.push(filaDato('Veces al mes', paso));
     }
     if (!esRec && r.fecha) {
@@ -267,11 +304,22 @@ function editorRegistro(r, hoja, donde = {}, pagado = null) {
       refrescar();
     });
     filas.push(filaDato('Categoría', categoria));
-    zonaFilas.replaceChildren(listaFilas(filas));
+    [...lista.children].forEach((f) => { if (!fijas.includes(f)) f.remove(); });
+    lista.append(...filas);
   }
 
   // A qué meses afecta: aparece al cambiar cuánto se cobra.
   function pintarAmbito() {
+    if (cambiaRitmo()) {
+      const frase = crear('p', 'ficha-frase');
+      const suyo = r.dia || Number(r.inicio.slice(8));   // un «día 31» sigue siéndolo si empieza en febrero (como planRitmo_, Guardar.gs)
+      const dia = cobroTras(b.proximo, suyo, 0) === b.proximo ? suyo : Number(b.proximo.slice(8));
+      const dias = [0, 1, 2].map((k) => cobroTras(b.proximo, dia, k * b.cada)).filter((d) => !r.fin || d <= r.fin);
+      frase.append('Se cobrará ', crear('b', null, texto(b.importe, cuantas())), ' el ' + dias.map(b.cada === 12 ? fecha : fechaCorta).join(', el ') + (dias.length > 2 ? '…' : '.') + ' Lo ya cobrado no cambia.');
+      zonaAmbito.classList.remove('oculto');
+      zonaAmbito.replaceChildren(frase);
+      return;
+    }
     const visible = esRec && cambiaCuanto();
     const opciones = ambitos();
     if (!opciones.some(([a]) => a === b.ambito)) b.ambito = opciones[0][0];
@@ -299,6 +347,7 @@ function editorRegistro(r, hoja, donde = {}, pagado = null) {
   }
 
   const pie = pieFicha(() => {
+    if (cambiaRitmo()) return 'Guardar desde el ' + fechaCorta(b.proximo);
     if (!cambiaCuanto() && !cambiaTexto()) return '';
     if (!esRec || !cambiaCuanto()) return 'Guardar';
     return b.ambito === 'solo' ? 'Guardar solo en ' + mes : b.ambito === 'siempre' ? 'Guardar en todos los meses'
@@ -316,7 +365,12 @@ function editorRegistro(r, hoja, donde = {}, pagado = null) {
     if (b.nombre !== hay.nombre) p.concepto = b.nombre;
     if (b.categoria !== hay.categoria) cambios.categoria = b.categoria;
     if (b.fecha !== hay.fecha) cambios.fecha = b.fecha;
-    if (cambiaCuanto()) {
+    if (cambiaRitmo()) {
+      if (!b.importe) throw new Error('Escribe un importe válido.');
+      p.ritmo = { cada: b.cada, desde: b.proximo };
+      if (b.importe !== r.importe) cambios.importe = b.importe;
+      if (conVeces && b.cada !== 12 && b.veces !== habituales) p.veces = b.veces;
+    } else if (cambiaCuanto()) {
       if (b.veces > 0 && (b.importes ? b.importes.some((n) => !n) : !b.importe)) throw new Error('Escribe un importe válido.');
       if (!esRec) cambios.importe = b.importe;
       else if (b.ambito === 'solo') {
@@ -337,7 +391,7 @@ function editorRegistro(r, hoja, donde = {}, pagado = null) {
     bajo.textContent = textoBajo();
     pintarAmbito();
     nota.textContent = !cambiaTexto() || !esRec ? (b.fecha !== hay.fecha ? 'Si cae en otro mes, el gasto pasa a ese mes.' : '')
-      : cambiaCuanto() && b.ambito !== 'siempre' ? 'El nombre y la categoría cambian en todos los meses.' : '';
+      : cambiaRitmo() || (cambiaCuanto() && b.ambito !== 'siempre') ? 'El nombre y la categoría cambian en todos los meses.' : '';
     pie.actualizar();
   }
 
@@ -393,10 +447,37 @@ function mesDeFicha(etiqueta) {
   return m ? isoDia(m, 1).slice(0, 7) : '';
 }
 
+// Cada cuántos meses se cobra un recurrente que no es semanal; un anual, cada 12.
+function cadaDe(r) {
+  return Number(r.cada_meses) || (r.frecuencia === 'anual' ? 12 : 1);
+}
+
+function textoRitmo(cada) {
+  return cada === 1 ? 'Cada mes' : cada === 12 ? 'Cada año' : 'Cada ' + cada + ' meses';
+}
+
+// El cobro de k meses después: el mismo día o, si ese mes es más corto, el último.
+function cobroTras(iso, dia, k) {
+  const m = Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1 + k;
+  const mes = { ano: Math.floor(m / 12), mes: m % 12 };
+  return isoDia(mes, Math.min(dia, new Date(Date.UTC(mes.ano, mes.mes + 1, 0)).getUTCDate()));   // calendario.js
+}
+
+// El primer cobro con un ritmo nuevo: contado desde el último que hubo y, si esa fecha ya pasó, el mismo día del primer mes que quede por delante.
+function proximoCobro(r, cada, hoy) {
+  const dia = r.dia || Number(r.inicio.slice(8));
+  if (r.inicio > hoy) return r.inicio;
+  let ultimo = 0;
+  for (let k = 0; cobroTras(r.inicio, dia, k) <= hoy; k += cadaDe(r)) ultimo = k;
+  let k = ultimo + cada;
+  while (cobroTras(r.inicio, dia, k) < hoy) k++;
+  return cobroTras(r.inicio, dia, k);
+}
+
 // ¿Se cobra en ese mes (contado desde el año 0) un recurrente que no es semanal?
 function tieneCargo(r, mes) {
   const cuenta = (iso) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
-  const cada = r.frecuencia === 'anual' ? 12 : Number(r.cada_meses) || 1;
+  const cada = cadaDe(r);
   const desde = cuenta(r.inicio);
   return mes >= desde && (mes - desde) % cada === 0 && (!r.fin || mes <= cuenta(r.fin));
 }
