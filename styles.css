@@ -905,6 +905,7 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
   padding-bottom: 16px;
   scroll-padding: 12px;
 }
+.con-teclado .panel, .con-teclado .panel * { touch-action: none; }   /* lo desliza sujetarFondo */
 .panel::backdrop { background: rgba(20, 8, 40, 0.5); }
 .panel-agarre { position: relative; display: flex; align-items: center; gap: 12px; padding: 28px 0 16px; touch-action: none; }
 .panel-agarre::before { content: ""; position: absolute; top: 11px; left: 50%; width: 42px; height: 5px; margin-left: -21px; border-radius: 9px; background: var(--borde); }
