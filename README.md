@@ -367,6 +367,7 @@ acabaría en «Nora»; por eso la frase solo nombra la categoría elegida.
 | Flechas con *debounce* y título que cambia al instante | Bloquear las flechas mientras carga | Con el bloqueo, tres toques rápidos solo avanzaban un mes (lo detecté probando en el iPhone) |
 | Descripción obligatoria al crear una categoría | Solo el nombre | Haiku la usa para clasificar los dictados |
 | Pagos en una pestaña propia, con clave mes + ID | Una columna en los cargos, o la fecha como clave | No toca las fórmulas y resuelve los cargos semanales, que no tienen fecha |
+| La app se actualiza sola comparando su `?v=` con el de la web | Un *service worker* | Sin caché propia que mantener; a cambio, sin conexión no se abre |
 | Todo se edita en el mismo panel, que sube desde abajo | Desplegar el editor dentro de cada lista, como al principio | La lista no se mueve mientras escribes, y hay un solo camino que probar en vez de tres |
 | Dos pantallas: «Inicio» (cómo voy) y «Mes» (qué pasó y cuándo) | Una sola con todo, que es lo que tuve primero | Cada pantalla contesta una pregunta |
 | El calendario va del 1 al 31 y marca el día en que empieza el mes de nómina | Un calendario de nómina a nómina | Un calendario que empieza el 26 no se reconoce. A cambio, sus sumas no siempre son las de «Inicio» |
@@ -433,7 +434,7 @@ visto es instantáneo gracias a la caché, que se actualiza por detrás.
   como yo y es editor de las dos hojas.
 - **Validación en el servidor**: no se confía en lo que llega del navegador ni en lo que devuelve el modelo.
 - **La salida del modelo se pinta con `textContent`**, nunca con `innerHTML`.
-- **Política de contenido (CSP).** La página solo ejecuta su propio código y solo envía datos al servidor de Apps Script: aunque
+- **Política de contenido (CSP).** La página solo ejecuta su propio código y solo se conecta con el servidor de Apps Script y consigo misma: aunque
   se colara código extraño, no podría ejecutarse ni mandar el token a otro sitio.
 - **Tope diario de uso de la IA por persona** (150). Si alguien consiguiera un token, el gasto tendría un límite.
 - **El servidor es solo una API.** Apps Script deja llamar desde el navegador a las funciones públicas si el proyecto sirve una

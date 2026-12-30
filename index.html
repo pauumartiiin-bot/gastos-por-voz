@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <!-- Solo se carga y se ejecuta lo de esta lista: un código extraño no podría ejecutarse ni enviar el token a otro sitio -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; manifest-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; manifest-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Gastos por voz</title>
 
   <!-- Se ejecuta antes de pintar nada, para evitar un parpadeo del tema equivocado -->
-  <script src="tema.js?v=7.30.3"></script>
+  <script src="tema.js?v=7.31.0"></script>
 
   <!-- Instalable en la pantalla de inicio: se abre sin las barras de Safari -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap">
   <!-- ?v= obliga al navegador a descargar los archivos nuevos en cada versión -->
-  <link rel="stylesheet" href="styles.css?v=7.30.3">
+  <link rel="stylesheet" href="styles.css?v=7.31.0">
 </head>
 <body>
   <div class="manchas" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -246,6 +246,7 @@
         <h2>Ajustes</h2>
         <label class="ajuste" for="modo-pruebas">Modo pruebas <input type="checkbox" id="modo-pruebas"></label>
         <button id="borrar-token" class="enlace" type="button">Borrar el token de este dispositivo</button>
+        <p id="version" class="vacio"></p>
       </div>
     </section>
   </main>
@@ -446,9 +447,9 @@
     </button>
   </nav>
 
-  <script src="config.js?v=7.30.3"></script>
-  <script src="depositos.js?v=7.30.3"></script>
-  <script src="calendario.js?v=7.30.3"></script>
-  <script src="app.js?v=7.30.3"></script>
+  <script src="config.js?v=7.31.0"></script>
+  <script src="depositos.js?v=7.31.0"></script>
+  <script src="calendario.js?v=7.31.0"></script>
+  <script src="app.js?v=7.31.0"></script>
 </body>
 </html>
