@@ -897,13 +897,27 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .panel[open] { transform: translateY(var(--bajada, 0)); }
 @starting-style { .panel[open] { transform: translateY(100%); } }
 .panel.arrastrando { transition: none; }
-/* Con el teclado de iOS, entre el borde de arriba y el teclado (ajustarAlTeclado, en app.js) */
+/* Con el teclado de iOS, entre el borde de arriba y el teclado (ajustarAlTeclado, en app.js). El teclado y su burbuja son
+   transparentes: el borde de abajo, tan alto como la pantalla, sigue por detrás para que no se vea la página. */
 .con-teclado .panel {
   top: var(--visto-arriba);
-  bottom: calc(100% - var(--visto-arriba) - var(--visto-alto));
-  max-height: calc(var(--visto-alto) - env(safe-area-inset-top) - 8px);
+  bottom: calc(100% - var(--visto-arriba) - var(--visto-alto) - 100vh);
+  max-height: calc(var(--visto-alto) - env(safe-area-inset-top) - 8px + 100vh);
+  border-bottom: 100vh solid var(--fondo);
   padding-bottom: 16px;
   scroll-padding: 12px;
+}
+/* Lo mismo al escribir en la página, sin panel */
+.con-teclado body::after {
+  content: "";
+  position: fixed;
+  z-index: 100;
+  top: calc(var(--visto-arriba) + var(--visto-alto));
+  left: 0;
+  right: 0;
+  height: 100vh;
+  background: var(--fondo);
+  pointer-events: none;
 }
 .con-teclado .panel, .con-teclado .panel * { touch-action: none; }   /* lo desliza sujetarFondo */
 .panel::backdrop { background: rgba(20, 8, 40, 0.5); }
