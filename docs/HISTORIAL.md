@@ -4,7 +4,7 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
-**Fase 35 — Abrir y guardar sin esperar (v2.29) — en pruebas.** `?v=` 7.34.0. Pedida por Pau: que cargue todo lo rápido que se pueda, y una pantalla de carga en vez de Inicio sin datos. Elegidas cuatro
+**Fase 35 — Abrir y guardar sin esperar (v2.29) — hecha.** Confirmada por Pau en el iPhone: va bien; solo la primera vez tarda un poco, así que el *service worker* queda sin hacer. `?v=` 7.34.0. Pedida por Pau: que cargue todo lo rápido que se pueda, y una pantalla de carga en vez de Inicio sin datos. Elegidas cuatro
 mejoras de una lista medida; quedan fuera, por ahora, el *service worker* (se verá después), calcular el mes en la app (habría dos sitios calculando) y cambiar de servidor. Sin migración.
 - **La copia** (`datos.js`): lo último que se vio se guarda en el móvil y se enseña al abrir, con «Actualizando…», mientras llega lo de ahora. Se borra al quitar o cambiar el token (y la página se recarga, para
   que no quede nada de otra persona en memoria) y no se usa si es de otra versión. El «hoy» guardado se cambia por el del día.
@@ -17,7 +17,7 @@ mejoras de una lista medida; quedan fuera, por ahora, el *service worker* (se ve
 Medido en local con red móvil y CPU imitadas, y un servidor que tarda lo que se midió en su día (no es un iPhone): volver a abrir con datos, 2,6 → 0,6 s; la primera vez, 4,5 → 3,5 s; Registros, 1,8 → 0,2 s;
 cerrar el panel al guardar, 2,2 → 0,1 s; cifras nuevas tras guardar, 4,7 → 3,8 s.
 
-**Fase 34 — Registros: cajones y buscador (v2.28) — en pruebas.** Sale con la 35. Pedida por Pau: más recogido y que se encuentre cualquier cosa. Elegida entre dos maquetas («Buscador» y «Cajones») → Cajones, que
+**Fase 34 — Registros: cajones y buscador (v2.28) — hecha.** Confirmada por Pau en el iPhone. Sale con la 35. Pedida por Pau: más recogido y que se encuentre cualquier cosa. Elegida entre dos maquetas («Buscador» y «Cajones») → Cajones, que
 también tiene buscador. Sin migración.
 - **Tres cajones** (`registros.js`): Fijos por categoría, Gastos e Ingresos por mes. Se rellenan al abrirse. Lo que «sale al mes» en los fijos es una media para hacerse una idea (un anual, su doceava parte).
 - **El buscador** mira nombre, categoría, tipo, mes, año, día (19/12) e importe; con varias palabras, tienen que estar todas. Enseña hasta 100.
