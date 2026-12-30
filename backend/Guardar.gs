@@ -10,12 +10,14 @@
  * Fase 22: también la fecha de un gasto puntual (la v1 no la edita), con el mismo rango que al crearlo (LIMITES de la v1)
  * y en un mes que esté en Meses. La respuesta dice en qué mes estaba y en cuál queda, y si algún arrastre puede haber
  * cambiado (son fotos, fase 15).
+ * Fase 37: cada cuántos meses se cobra un recurrente (cambiarRitmo_). Vale desde una fecha: lo ya cobrado no cambia.
  */
 
 /**
  * Acción "guardar_registro": { hoja, id, concepto?, cambios?: { importe?, categoria?, modo?, desde?, fecha? }, veces?,
  * excepcion_mes?: { etiqueta, veces?, importe? | importes? } | { etiqueta, habitual: true } } (fases 23, 24 y 33: solo ese mes, Excepciones.gs;
- * la fase 23 lo llamaba `veces_mes` y se acepta igual).
+ * la fase 23 lo llamaba `veces_mes` y se acepta igual), ritmo?: { cada (meses, 12 = cada año), desde } (fase 37: el importe y las veces que
+ * lleguen con él son los de la regla nueva; el nombre y la categoría cambian en las dos).
  * Fase 24: un cambio de precio con «Desde» igual o anterior al inicio de la regla es una corrección (todos sus cargos son
  * desde esa fecha). La v1 lo rechaza («usa Corrección»); pasa con las reglas que nacen de otro cambio de precio, que
  * empiezan justo en un día de cargo.
@@ -38,7 +40,7 @@ function guardarRegistro_(p, token) {
   const meses = mesesDeLaHoja_(libro, zona);   // Mes.gs
   const plan = planGuardado_(p, esRec, actual, C, meses, zona, libro, fila);
   if (plan.error) return { ok: false, error: 'rechazado', mensaje: plan.error };
-  if (!plan.nombre && !plan.editar && !plan.veces && !plan.fecha && !plan.excepcionMes) return { ok: false, error: 'rechazado', mensaje: 'No hay cambios que guardar.' };
+  if (!plan.nombre && !plan.editar && !plan.veces && !plan.fecha && !plan.excepcionMes && !plan.ritmo) return { ok: false, error: 'rechazado', mensaje: 'No hay cambios que guardar.' };
 
   // 2. Escribir: la v1 primero; después el nombre (también en la regla nueva de un cambio de precio) y las veces.
   const props = PropertiesService.getScriptProperties();
@@ -58,6 +60,15 @@ function guardarRegistro_(p, token) {
       }
       if (plan.editar.categoria) partes.push(String(actual[C.CATEGORIA - 1]) + ' → ' + plan.editar.categoria);
       if (plan.editar.modo === 'cambioPrecio') idNuevo = reglaNuevaTrasCambio_(libro, id);
+    }
+    if (plan.ritmo) {
+      const x = plan.ritmo;
+      const hecho = cambiarRitmo_(id, x);
+      idNuevo = hecho.idNuevo;
+      tandas.push(hecho.pasos);
+      partes.push(textoRitmo_(x.antes) + ' → ' + textoRitmo_(x.cada) + ' desde el ' + textoDia_(x.desde));
+      if (x.importe != null) partes.push(textoEuros_(Number(actual[COL.IMPORTE - 1])) + ' → ' + textoEuros_(x.importe));   // Ingresos.gs
+      if (x.veces != null) partes.push(textoVeces_(vecesDe_(actual[VEC_COL_ - 1])) + ' → ' + textoVeces_(x.veces) + ' al mes');
     }
     if (plan.fecha) {
       tandas.push(cambiarFecha_(id, plan.fecha));
@@ -79,7 +90,7 @@ function guardarRegistro_(p, token) {
       tandas.push(pasosDe());
       partes.push(textoVeces_(vecesDe_(actual[VEC_COL_ - 1])) + ' → ' + textoVeces_(plan.veces) + ' al mes');
     }
-    if (idNuevo) {
+    if (idNuevo && !plan.ritmo) {
       copiarVecesTrasCambioDePrecio_(id);   // Veces.gs: la regla nueva nace sin las veces (13 columnas)
       tandas.push(moverExcepcionesTrasCambioDePrecio_(libro, id, idNuevo));   // Excepciones.gs (fase 23)
     }
@@ -109,13 +120,119 @@ function guardarRegistro_(p, token) {
  * un solo mes (fase 23) tocan solo ese mes.
  */
 function avisoTrasGuardar_(libro, meses, plan, esRec, actual, mesAntes, mesNuevo) {
-  const cuenta = (plan.editar && plan.editar.importe != null) || plan.veces || plan.fecha;
+  const cuenta = (plan.editar && plan.editar.importe != null) || plan.veces || plan.fecha || plan.ritmo;
   if (cuenta) {
-    const desde = plan.editar && plan.editar.modo === 'cambioPrecio' ? plan.editar.desde : null;
+    const desde = plan.ritmo ? plan.ritmo.desde : plan.editar && plan.editar.modo === 'cambioPrecio' ? plan.editar.desde : null;
     return avisoArrastreDe_(libro, meses, esRec, actual, [mesAntes, mesNuevo], desde);
   }
   if (plan.excepcionMes) return avisoArrastre_(libro.getSheetByName(ING_HOJA_), meses.map((m) => m.etiqueta), [plan.excepcionMes.etiqueta], false);   // Ingresos.gs
   return null;
+}
+
+/** Cada cuántos meses se cobra una fila de Recurrentes; vacío = 1, o 12 si es anual (como Cálculo!G). */
+function cadaDe_(f) {
+  return Number(f[COL.CADA - 1]) || (String(f[COL.FREC - 1]).trim() === 'anual' ? 12 : 1);
+}
+
+function textoRitmo_(cada) {
+  return cada === 1 ? 'cada mes' : cada === 12 ? 'cada año' : 'cada ' + cada + ' meses';
+}
+
+/** El día en que cobra una regla k meses después de su inicio: el suyo o, si el mes es más corto, el último (como Cálculo!N). */
+function cargoTras_(inicio, dia, k) {
+  const [a, m] = inicio.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(a, m + k, 0)).getUTCDate();
+  return new Date(Date.UTC(a, m - 1 + k, Math.min(dia, ultimo))).toISOString().slice(0, 10);
+}
+
+/** Los días en que cobra una regla { inicio, dia, cada } antes de una fecha. */
+function cargosAntesDe_(regla, fecha) {
+  const cargos = [];
+  for (let k = 0; ; k += regla.cada) {
+    const f = cargoTras_(regla.inicio, regla.dia, k);
+    if (f >= fecha) return cargos;
+    if (f >= regla.inicio) cargos.push(f);
+  }
+}
+
+/**
+ * Fase 37: cada cuántos meses se cobra, desde el día del primer cobro con el ritmo nuevo. Rellena plan.ritmo = { cada, antes, desde, dia,
+ * enSitio, cierre } o devuelve el error. enSitio: la regla aún no ha cobrado nada antes de esa fecha y basta con corregirla.
+ */
+function planRitmo_(plan, ritmo, esRec, actual, zona) {
+  if (!esRec) return 'Un gasto puntual se cobra una sola vez.';
+  const frecuencia = String(actual[COL.FREC - 1]).trim();
+  if (String(actual[COL.TIPO - 1]).trim() === 'presupuesto' || (frecuencia !== 'mensual' && frecuencia !== 'anual')) {
+    return 'Solo se puede cambiar cada cuánto se cobra en los gastos mensuales y anuales.';
+  }
+  const cada = ritmo.cada;
+  if (!(typeof cada === 'number' && Number.isInteger(cada) && cada >= 1 && cada <= LIMITES.maxCadaMeses)) {   // v1
+    return 'Elige cada cuántos meses se cobra, del 1 al ' + LIMITES.maxCadaMeses + '.';
+  }
+  const antes = cadaDe_(actual);
+  if (cada === antes) return null;
+  const desde = fechaValida(String(ritmo.desde));   // v1
+  if (!desde) return 'Indica el día del próximo cobro.';
+  const hoy = Utilities.formatDate(new Date(), CONFIG.ZONA, 'yyyy-MM-dd');   // v1
+  if (Math.abs(diasEntre(hoy, desde)) > LIMITES.diasFuturo) return 'Fecha fuera de rango: ' + textoDia_(desde) + ' (como mucho dos años antes o después de hoy).';   // v1
+  const inicio = textoFecha_(actual[COL.INICIO - 1], zona);   // Mes.gs
+  const fin = textoFecha_(actual[COL.FIN - 1], zona);
+  if (desde < inicio && inicio <= hoy) return 'Ese gasto empieza el ' + textoDia_(inicio) + ': elige ese día o uno posterior.';
+  if (fin && desde > fin) return 'Ese gasto termina el ' + textoDia_(fin) + ', antes de esa fecha.';
+  const dia = Number(actual[COL.DIA - 1]) || Number(inicio.slice(8, 10));
+  const hechos = cargosAntesDe_({ inicio: inicio, dia: dia, cada: antes }, desde);
+  plan.ritmo = { cada: cada, antes: antes, desde: desde, enSitio: !hechos.length, cierre: hechos.length ? hechos[hechos.length - 1] : null,
+                 dia: desde === cargoTras_(desde, dia, 0) ? dia : Number(desde.slice(8, 10)) };   // un «día 31» sigue siéndolo si empieza en febrero
+  return null;
+}
+
+/**
+ * Fase 37: cierra la regla el día de su último cobro con el ritmo de antes y abre otra igual con el nuevo, como un cambio de precio de la v1
+ * (que solo sabe cambiar el importe). Si aún no había cobrado nada, la corrige en su sitio. Los meses con algo distinto (Excepciones)
+ * pasan a la regla que cobre en ellos. Devuelve { idNuevo (o null), pasos de Deshacer }.
+ */
+function cambiarRitmo_(id, r) {
+  return conBloqueo_(() => {   // v1
+    const libro = libro_();   // v1
+    const h = libro.getSheetByName('Recurrentes');
+    const fila = buscarFilaPorId_(h, id);   // v1
+    if (fila < 0) throw new Error('Ese gasto ya no existe.');
+    const nueva = h.getRange(fila, 1, 1, VEC_COL_).getValues()[0].map(aJSON_).map(desdeJSON_);   // v1: las fechas, como número de serie
+    const cambios = [[COL.FREC, r.cada === 12 ? 'anual' : 'mensual'], [COL.CADA, r.cada === 1 || r.cada === 12 ? '' : r.cada],
+                     [COL.INICIO, fechaSerial_(r.desde)], [COL.DIA, r.dia]];   // v1
+    if (r.importe != null) cambios.push([COL.IMPORTE, r.importe]);
+    if (r.cada === 12) cambios.push([VEC_COL_, '']);
+    else if (r.veces != null) cambios.push([VEC_COL_, r.veces === 1 ? '' : r.veces]);   // Veces.gs
+
+    if (r.enSitio) {
+      const pasos = cambios.map(([col, valor]) => {
+        const celda = h.getRange(fila, col);
+        const paso = { op: 'celda', hoja: 'Recurrentes', id: id, col: col, valor: aJSON_(celda.getValue()) };
+        celda.setValue(valor);
+        if (col === COL.INICIO) celda.setNumberFormat('dd/mm/yyyy');
+        return paso;
+      });
+      return { idNuevo: null, pasos: pasos };
+    }
+
+    const idNuevo = siguienteId_(h, 'R');   // v1
+    const celdaFin = h.getRange(fila, COL.FIN);
+    const pasos = [{ op: 'borrar', hoja: 'Recurrentes', id: idNuevo },
+                   { op: 'celda', hoja: 'Recurrentes', id: id, col: COL.FIN, valor: aJSON_(celdaFin.getValue()) }];
+    celdaFin.setValue(fechaSerial_(r.cierre)).setNumberFormat('dd/mm/yyyy');
+    cambios.concat([[COL.ID, idNuevo], [COL.NOTAS, 'Cambio de ritmo: sustituye a ' + id + ' desde ' + r.desde], [COL.REG, ahoraSerial_()]])
+      .forEach(([col, valor]) => { nueva[col - 1] = valor; });
+    escribirFila_(h, nueva, FORMATOS_REC);   // v1
+    asegurarFilasCalculo_();   // v1
+
+    const inicioDe = {};
+    mesesDeLaHoja_(libro, libro.getSpreadsheetTimeZone()).forEach((m) => { inicioDe[m.etiqueta] = m.inicio.slice(0, 7); });   // Mes.gs
+    leerExcepciones_(libro).filter((x) => x.regla === id && inicioDe[x.mes] > r.cierre.slice(0, 7)).forEach((x) => {   // Excepciones.gs
+      libro.getSheetByName(EXC_HOJA_).getRange(x.fila, EXC_COL_.REGLA).setValue(idNuevo);
+      pasos.unshift({ op: 'celda', hoja: EXC_HOJA_, id: x.id, col: EXC_COL_.REGLA, valor: id });
+    });
+    return { idNuevo: idNuevo, pasos: pasos };
+  });
 }
 
 /** Fase 22: escribe la fecha nueva de un gasto puntual y devuelve su paso de Deshacer (la de antes, como número de serie). */
@@ -200,6 +317,10 @@ function planGuardado_(p, esRec, actual, C, meses, zona, libro, filaRegla) {
       plan.nombre = concepto;
     }
   }
+  if (p.ritmo != null) {
+    const error = planRitmo_(plan, p.ritmo, esRec, actual, zona);
+    if (error) return { error: error };
+  }
   const c = p.cambios || {};
   const editar = {};
   if (c.importe != null && c.importe !== '') {
@@ -213,6 +334,10 @@ function planGuardado_(p, esRec, actual, C, meses, zona, libro, filaRegla) {
     const categoria = buscarCategoria(c.categoria, nombres);            // v1
     if (!categoria) return { error: 'Categoría no válida: ' + c.categoria };
     if (categoria !== String(actual[C.CATEGORIA - 1])) editar.categoria = categoria;
+  }
+  if (plan.ritmo && editar.importe != null) {   // el importe nuevo es el de la regla nueva: lo ya cobrado no cambia
+    plan.ritmo.importe = editar.importe;
+    delete editar.importe;
   }
   if (Object.keys(editar).length) {
     editar.modo = esRec && editar.importe != null && c.modo === 'cambioPrecio' ? 'cambioPrecio' : 'correccion';
@@ -245,7 +370,9 @@ function planGuardado_(p, esRec, actual, C, meses, zona, libro, filaRegla) {
       if (String(actual[COL.FREC - 1]).trim() !== 'mensual') {
         return { error: 'Solo los gastos mensuales se cobran varias veces al mes (los semanales ya llevan una casilla por semana).' };
       }
-      plan.veces = veces;
+      if (!plan.ritmo) plan.veces = veces;
+      else if (plan.ritmo.cada === 12) return { error: 'Un gasto anual se cobra una sola vez.' };
+      else plan.ritmo.veces = veces;
     }
   }
   // Fases 23 y 24: las veces y el importe de un solo mes (Excepciones.gs). Lo último: es lo único que lee la hoja en otro
@@ -253,6 +380,7 @@ function planGuardado_(p, esRec, actual, C, meses, zona, libro, filaRegla) {
   // no, taparía el precio nuevo). La excepción pasa a la regla nueva y se borra ahí: se busca por su ID.
   const em = p.excepcion_mes != null ? p.excepcion_mes : p.veces_mes;
   if (em != null) {
+    if (plan.ritmo) return { error: 'Guarda cada cuánto se cobra y lo de este mes por separado.' };
     if (plan.editar && plan.editar.modo === 'cambioPrecio' && em.habitual !== true) return { error: 'Guarda el cambio de precio y lo de este mes por separado.' };
     const r = planExcepcionMes_(libro, em, esRec, actual, filaRegla, meses, { veces: plan.veces, importe: plan.editar && plan.editar.importe });
     if (r.error) return { error: r.error };
@@ -292,6 +420,110 @@ function reglaNuevaTrasCambio_(libro, id) {
     if (String(f[COL.NOTAS - 1]).indexOf(nota) === 0) nueva = String(f[0]);
   });
   return nueva;
+}
+
+/**
+ * Prueba desde el editor (fase 37): una regla de prueba de 10 € cada 2 meses, que empezó hace 5, pasa a cobrarse cada mes, cada 6 meses y cada
+ * año. Limpieza en finally: Recurrentes, Cálculo, Excepciones, Pagos y el Deshacer pendiente como estaban.
+ */
+function probarRitmo() {
+  const libro = libro_();
+  const zona = libro.getSpreadsheetTimeZone();
+  const hoy = Utilities.formatDate(new Date(), zona, 'yyyy-MM-dd');
+  const rec = libro.getSheetByName('Recurrentes');
+  const calc = libro.getSheetByName('Cálculo');
+  const exc = libro.getSheetByName(EXC_HOJA_);
+  const props = PropertiesService.getScriptProperties();
+  const token = props.getProperty('TOKEN');
+  const ultimo = props.getProperty('ULTIMO');
+  const antes = [rec.getLastRow(), calc.getLastRow(), exc.getLastRow()];
+  const meses = mesesDeLaHoja_(libro, zona);   // Mes.gs
+  const cat = nombresCategorias_(libro.getSheetByName('Categorías'));   // Categorias.gs
+  const categoria = cat.indexOf('Otros') >= 0 ? 'Otros' : cat[0];
+  const inicio = cargoTras_(hoy.slice(0, 8) + '01', 5, -5);   // el día 5 de hace 5 meses: con «cada 2», el último cobro fue el mes pasado
+  const pasado = cargoTras_(inicio, 5, 4);
+  const proximo = cargoTras_(inicio, 5, 6);   // y el siguiente, el mes que viene
+  const etiqueta = (iso) => { const m = meses.filter((x) => x.inicio.slice(0, 7) === iso.slice(0, 7))[0]; return m ? m.etiqueta : null; };
+  const ids = [];
+  const valor = (id, col) => { const f = buscarFilaPorId_(rec, id); return f > 0 ? rec.getRange(f, col).getValue() : null; };
+  const dia = (id, col) => textoFecha_(valor(id, col), zona);
+  const foto = (id) => rec.getRange(buscarFilaPorId_(rec, id), 1, 1, VEC_COL_).getValues()[0].map((v) => String(v)).join('|');
+  const lineas = (iso, suyos) => [].concat(...mes_({ etiqueta: etiqueta(iso) }).categorias.map((k) => k.reglas)).filter((x) => suyos.indexOf(x.id) >= 0);
+  const log = (bien, texto) => Logger.log((bien ? '✅ ' : '❌ ') + texto);
+  const crear = (extra) => {
+    const id = siguienteId_(rec, 'R');   // v1
+    const f = Object.assign({ tipo: 'fijo', frec: 'mensual', cada: 2, inicio: inicio, fin: '', veces: '' }, extra);
+    escribirFila_(rec, [id, 'Prueba 37', 10, categoria, f.tipo, f.frec, f.cada, fechaSerial_(f.inicio), f.fin && fechaSerial_(f.fin), '', 'Sí',
+                        'probarRitmo', ahoraSerial_(), f.veces], FORMATOS_REC);   // v1
+    ids.push(id);
+    asegurarFilasCalculo_();   // v1
+    return id;
+  };
+  try {
+    const regla = crear({});
+    const original = foto(regla);
+    const guardarRitmo = (id, ritmo, resto) => {
+      const r = guardarRegistro_(Object.assign({ hoja: 'Recurrentes', id: id, ritmo: ritmo }, resto), token);
+      if (r.id_nuevo) ids.push(r.id_nuevo);
+      return r;
+    };
+
+    // Validaciones: nada de esto escribe.
+    const semanal = crear({ frec: 'semanal', cada: '' });
+    const presupuesto = crear({ tipo: 'presupuesto', cada: '' });
+    const conFin = crear({ fin: pasado });
+    const casos = [['cada 0 meses', regla, 0, proximo], ['cada 25 meses', regla, 25, proximo], ['texto', regla, 'uno', proximo], ['sin fecha', regla, 1, null],
+      ['fecha que no existe', regla, 1, '2027-02-30'], ['antes de que empezara', regla, 1, sumarDias_(inicio, -1)], ['a más de dos años', regla, 1, sumarDias_(hoy, 731)],
+      ['después de terminar', conFin, 1, proximo], ['un semanal', semanal, 1, proximo], ['un presupuesto', presupuesto, 2, proximo], ['el mismo ritmo', regla, 2, proximo]];
+    const filas = rec.getLastRow();
+    const mal = casos.filter(([caso, id, cada, desde]) => { const r = guardarRitmo(id, { cada: cada, desde: desde }); return r.ok !== false || r.error !== 'rechazado' || rec.getLastRow() !== filas; });
+    log(!mal.length && foto(regla) === original, 'Validaciones: ' + (casos.length - mal.length) + '/' + casos.length + (mal.length ? ' · falla: ' + mal.map((x) => x[0]).join(', ') : ''));
+
+    // De cada 2 meses a cada mes: lo cobrado no cambia y el mes que viene y el otro se cobran.
+    const a = guardarRitmo(regla, { cada: 1, desde: proximo });
+    const n = a.id_nuevo;
+    log(!!n && dia(regla, COL.FIN) === pasado && dia(n, COL.INICIO) === proximo && cadaDe_(rec.getRange(buscarFilaPorId_(rec, n), 1, 1, VEC_COL_).getValues()[0]) === 1 && valor(n, COL.IMPORTE) === 10,
+        'De cada 2 meses a cada mes → ' + a.desc + ' · la de antes acaba el ' + textoDia_(dia(regla, COL.FIN) || '') + ' · aviso: ' + (a.aviso || 'ninguno'));
+    const enMeses = [[pasado, 1], [cargoTras_(inicio, 5, 3), 0], [cargoTras_(inicio, 5, 5), 0], [proximo, 1], [cargoTras_(inicio, 5, 7), 1], [cargoTras_(inicio, 5, 8), 1]].filter(([d]) => etiqueta(d));
+    const otros = enMeses.filter(([d, cuantos]) => lineas(d, [regla, n]).length !== cuantos);
+    log(enMeses.length > 1 && !otros.length, 'En la hoja, ' + enMeses.length + ' meses: ' + enMeses.map(([d, x]) => etiqueta(d).split(' (')[0] + ' ' + x).join(' · ') + (otros.length ? ' · fallan ' + otros.map(([d]) => d).join(', ') : ''));
+    deshacer(token);   // v1
+    log(buscarFilaPorId_(rec, n) < 0 && foto(regla) === original, 'Deshacer → vuelve a cada 2 meses, sin rastro');
+
+    // Con nombre, importe, veces y un mes con algo distinto; un solo Deshacer.
+    if (etiqueta(proximo)) guardarRegistro_({ hoja: 'Recurrentes', id: regla, excepcion_mes: { etiqueta: etiqueta(proximo), importe: 33 } }, token);
+    const b = guardarRitmo(regla, { cada: 1, desde: proximo }, { concepto: 'Prueba 37 B', cambios: { importe: 12.5 }, veces: 2 });
+    const deQuien = () => leerExcepciones_(libro).filter((x) => x.mes === etiqueta(proximo) && x.importe === 33).map((x) => x.regla).join();   // Excepciones.gs
+    const b1 = [valor(regla, COL.CONCEPTO), valor(regla, COL.IMPORTE), valor(b.id_nuevo, COL.CONCEPTO), valor(b.id_nuevo, COL.IMPORTE), vecesDe_(valor(b.id_nuevo, VEC_COL_)), deQuien() === (etiqueta(proximo) ? b.id_nuevo : '')].join();
+    deshacer(token);
+    log(b1 === 'Prueba 37 B,10,Prueba 37 B,12.5,2,true' && foto(regla) === original && deQuien() === (etiqueta(proximo) ? regla : ''), 'Con nombre, importe, veces y un mes distinto → ' + b.desc + ' · Deshacer → todo como estaba');
+
+    // Cada 6 meses y cada año.
+    const c = guardarRitmo(regla, { cada: 6, desde: proximo });
+    const c1 = [valor(c.id_nuevo, COL.FREC), valor(c.id_nuevo, COL.CADA)].join();
+    deshacer(token);
+    const d = guardarRitmo(regla, { cada: 12, desde: proximo });
+    const d1 = [valor(d.id_nuevo, COL.FREC), valor(d.id_nuevo, COL.CADA)].join();
+    deshacer(token);
+    log(c1 === 'mensual,6' && d1 === 'anual,' && foto(regla) === original, 'Cada 6 meses → ' + c1 + ' · cada año → ' + d1);
+
+    // Una regla que aún no ha empezado: se corrige en su sitio.
+    const futura = crear({ inicio: proximo });
+    const futuraAntes = foto(futura);
+    const e = guardarRitmo(futura, { cada: 1, desde: sumarDias_(proximo, -2) });
+    const e1 = [e.id_nuevo === null, dia(futura, COL.INICIO) === sumarDias_(proximo, -2), cadaDe_(rec.getRange(buscarFilaPorId_(rec, futura), 1, 1, VEC_COL_).getValues()[0])].join();
+    deshacer(token);
+    log(e1 === 'true,true,1' && foto(futura) === futuraAntes, 'Sin empezar → se corrige en su sitio · Deshacer → como estaba');
+  } finally {
+    ids.slice().reverse().forEach((id) => { let f; while ((f = buscarFilaPorId_(rec, id)) > 0) rec.deleteRow(f); });
+    limpiarPagosHuerfanos_(libro);   // Pagos.gs
+    limpiarExcepcionesHuerfanas_(libro);   // Excepciones.gs
+    if (calc.getLastRow() > antes[1]) calc.deleteRows(antes[1] + 1, calc.getLastRow() - antes[1]);
+    if (ultimo === null) props.deleteProperty('ULTIMO');
+    else props.setProperty('ULTIMO', ultimo);
+    log([rec.getLastRow(), calc.getLastRow(), exc.getLastRow()].join() === antes.join() && props.getProperty('ULTIMO') === ultimo,
+        'Limpieza: Recurrentes, Cálculo, Excepciones y el Deshacer pendiente como estaban');
+  }
 }
 
 /**

@@ -4,6 +4,17 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
+**Fase 37 — Cambiar cada cuánto se cobra un gasto fijo (v2.31) — en pruebas.** `?v=` 7.36.0. Pedida por Pau: un gasto cada 2 meses que pasa a ser mensual. El ritmo solo se elegía al crear el gasto. En Apps Script cambia
+`Guardar.gs`; ni la hoja ni la v1 se tocan.
+- **Ficha:** la línea «Se cobra» (cada mes, 2, 3, 4 o 6 meses, y cada año) en los mensuales y anuales que no son presupuesto. Al cambiarla sale «Próximo cobro», con una fecha propuesta: el último cobro más el ritmo
+  nuevo o, si ya pasó, el mismo día del primer mes por delante (`proximoCobro`). Una frase dice los tres cobros siguientes.
+- **Por qué no se cambia la celda `Cada_n_meses`:** la hoja cuenta los cobros desde el inicio de la regla, así que un mensual aparecería también en los meses pasados y movería sus totales. `cambiarRitmo_` cierra la regla el día
+  de su último cobro y abre otra, como un cambio de precio de la v1 (que solo sabe cambiar el importe). El fin es el último cobro, y no la víspera del nuevo, para que la regla cerrada no siga saliendo en «Fijos».
+- Si la regla aún no ha cobrado nada antes de esa fecha, se corrige en su sitio (`enSitio`). El importe y las veces que lleguen con el ritmo son solo de la regla nueva; el nombre y la categoría, de las dos.
+- Las excepciones de los meses posteriores al último cobro pasan a la regla nueva. Un solo Deshacer lo devuelve todo.
+- **Límite conocido, como en el cambio de precio:** si un cobro futuro ya estaba marcado como pagado, en la regla nueva sale por pagar.
+Probado en local: `probarRitmo()` (nueva), las demás pruebas del editor y la batería de la interfaz.
+
 **Fase 36 — «Calma»: fondo liso y paleta «Dúo» (v2.30) — en pruebas en el iPhone.** `?v=` 7.35.0. Solo aspecto. Pedida por Pau: acotar los tonos manteniendo la esencia. Se decidió en cinco pasos, siempre sobre
 la app completa con datos inventados: cuatro paletas (Dúo, Lavanda, Ciruela y Bruma) → Dúo; tres fondos (Calma, Orilla y Marea) y tres diseños más (Gota, Inmersión y Trazo) → Calma; y tres noches
 (Medianoche, Carbón y Penumbra) → Medianoche.
