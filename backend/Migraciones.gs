@@ -905,6 +905,78 @@ function aplicarFase24EnTodas() {
   enTodasLasHojas_(aplicarFase24);
 }
 
+// Fase 33: Cálculo!S, para cualquier regla (la 24 la dejaba en los mensuales que no son presupuesto).
+function migSFase33_(r) {
+  const filtro = 'Excepciones!$C:$C,Resumen!$B$1,Excepciones!$D:$D,$A' + r;
+  return '=IF($A' + r + '="",0,IF(COUNTIFS(' + filtro + ',Excepciones!$F:$F,"<>")>0,SUMIFS(Excepciones!$F:$F,' + filtro + '),$F' + r + '))';
+}
+
+/**
+ * Fase 33: el importe de un solo mes, en cualquier recurrente (también los presupuestos) y, si se cobra varias veces, uno por vez.
+ * Cálculo!S deja de mirar el tipo y la frecuencia, y Excepciones!G «Importes» guarda el de cada vez («13 + 12»; Importe lleva la
+ * media, así que P = S × O no cambia). Nadie tiene aún excepciones de esas: la suma de P, B5 y B7 = 0 no deben moverse. Mismas
+ * garantías que las anteriores; la segunda vez no cambia nada.
+ */
+function aplicarFase33() {
+  const libro = libro_();   // v1
+  conBloqueo_(() => {       // v1
+    const calc = libro.getSheetByName('Cálculo');
+    const resumen = libro.getSheetByName('Resumen');
+    const guia = libro.getSheetByName('Guía');
+    const exc = libro.getSheetByName('Excepciones');
+    if (!exc || exc.getRange(1, 6).getValue() !== 'Importe' || calc.getRange(1, 19).getValue() !== 'Importe_mes') {
+      return Logger.log('❌ Falta la fase 24 (Excepciones!F «Importe» y Cálculo!S). No se ha cambiado nada.');
+    }
+    const g1 = exc.getRange(1, 7).getValue();
+    if (g1 !== '' && g1 !== 'Importes') return Logger.log('❌ Excepciones!G1 ya tiene otra cosa («' + g1 + '»). No se ha cambiado nada.');
+    const n = calc.getLastRow() - 1;
+    const rangoS = calc.getRange(2, 19, n, 1);
+    const rangoP = calc.getRange(2, 16, n, 1);
+    const fS = rangoS.getFormulas().map((f) => f[0]);
+    const sep = separadorDeHoja_(calc.getRange(2, 1, n, 19).getFormulas());
+    const local = (formula) => formula.replace(/,/g, sep);   // esta fórmula no lleva comas dentro de textos
+    const normal = (formula) => formula.replace(/\s+/g, '').replace(/;/g, ',');
+    const por = fS.filter((f, i) => normal(f) === migSFase24_(i + 2)).length;
+    const ya = fS.filter((f, i) => normal(f) === migSFase33_(i + 2)).length;
+    if (por + ya !== n) return Logger.log('❌ Cálculo!S no tiene la fórmula esperada en todas sus filas (' + por + ' por cambiar + ' + ya + ' ya cambiadas de ' + n + '). No se ha cambiado nada.\nS2: ' + fS[0]);
+    SpreadsheetApp.flush();
+    const sumaP = () => rangoP.getValues().reduce((t, f) => t + (Number(f[0]) || 0), 0);
+    const antes = { p: sumaP(), b5: resumen.getRange('B5').getValue() };
+
+    if (g1 === '') {
+      exc.getRange(1, 7).setValue('Importes').setFontWeight('bold');
+      exc.getRange('G2:G').setNumberFormat('@');   // texto
+    }
+    Logger.log(g1 === '' ? '✅ Excepciones: columna G «Importes»' : '· Excepciones: la columna G ya estaba');
+    if (por) rangoS.setFormulas(fS.map((f, i) => [local(migSFase33_(i + 2))]));
+    Logger.log(por ? '✅ Cálculo: S vale para cualquier recurrente (' + por + ' filas)' : '· Cálculo: S ya valía para cualquier recurrente');
+
+    SpreadsheetApp.flush();
+    const despues = { p: sumaP(), b5: resumen.getRange('B5').getValue(), b7: resumen.getRange('B7').getValue() };
+    const igual = (x, y) => Math.round(Number(x) * 100) === Math.round(Number(y) * 100);
+    if (!rangoS.getValues().every((f) => typeof f[0] === 'number') || !igual(despues.p, antes.p) || !igual(despues.b5, antes.b5) || despues.b7 !== 0) {
+      rangoS.setFormulas(fS.map((f) => [f]));
+      if (g1 === '') exc.getRange(1, 7).clearContent();
+      return Logger.log('❌ Cálculo o el Resumen no dan lo esperado (S2 «' + calc.getRange(2, 19).getDisplayValue() + '», suma de P ' + antes.p + ' → ' + despues.p +
+                        ', B5 ' + antes.b5 + ' → ' + despues.b5 + ', B7 ' + despues.b7 + '). Se ha deshecho: no se ha cambiado nada (separador «' + sep + '»).');
+    }
+
+    const filasGuia = guia.getRange(1, 1, guia.getLastRow(), 2).getValues();
+    const nuevas = [
+      ['Excepciones', 'Importes (fase 33)', 'Solo si ese mes cada vez cuesta distinto: el importe de cada una. Entonces Importe es la media, que por las veces da la suma.', 'Se escribe desde la app: no editar a mano', '13 + 12'],
+      ['Cálculo', 'S Importe_mes (fase 33)', 'Desde la fase 33 vale para cualquier recurrente, también los presupuestos.', 'Solo fórmulas: no editar', '']
+    ].filter((x) => !filasGuia.some((f) => f[0] === x[0] && f[1] === x[1]));
+    if (nuevas.length) guia.getRange(guia.getLastRow() + 1, 1, nuevas.length, 5).setValues(nuevas);
+    Logger.log(nuevas.length ? '✅ Guía: ' + nuevas.length + ' filas nuevas' : '· Guía: las filas ya estaban');
+    Logger.log('✅ ' + resumen.getRange('B1').getValue() + ': el total previsto y la suma de Cálculo!P, iguales que antes · B7 = ' + despues.b7);
+  });
+}
+
+/** Fase 33 en la hoja de Pau, en la plantilla y en la de cada persona (Usuarios.gs). Primero, aplicarFase33() en la de Pau. */
+function aplicarFase33EnTodas() {
+  enTodasLasHojas_(aplicarFase33);
+}
+
 /**
  * Fase 19: movimientos de ahorro programados (hasta un año vista). En Objetivos, el total y el desglose (I1:I4) pasan a
  * sumar solo lo ya ocurrido (fecha ≤ TODAY(), con la zona de la hoja); con ellos, el progreso, lo que falta y la cuota

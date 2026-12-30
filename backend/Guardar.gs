@@ -14,7 +14,7 @@
 
 /**
  * Acción "guardar_registro": { hoja, id, concepto?, cambios?: { importe?, categoria?, modo?, desde?, fecha? }, veces?,
- * excepcion_mes?: { etiqueta, veces?, importe? } | { etiqueta, habitual: true } } (fases 23 y 24: solo ese mes, Excepciones.gs;
+ * excepcion_mes?: { etiqueta, veces?, importe? | importes? } | { etiqueta, habitual: true } } (fases 23, 24 y 33: solo ese mes, Excepciones.gs;
  * la fase 23 lo llamaba `veces_mes` y se acepta igual).
  * Fase 24: un cambio de precio con «Desde» igual o anterior al inicio de la regla es una corrección (todos sus cargos son
  * desde esa fecha). La v1 lo rechaza («usa Corrección»); pasa con las reglas que nacen de otro cambio de precio, que
@@ -249,11 +249,12 @@ function planGuardado_(p, esRec, actual, C, meses, zona, libro, filaRegla) {
     }
   }
   // Fases 23 y 24: las veces y el importe de un solo mes (Excepciones.gs). Lo último: es lo único que lee la hoja en otro
-  // mes (~1,5 s). Un cambio de precio cambia de regla a partir de una fecha: las dos cosas, por separado.
+  // mes (~1,5 s). Un cambio de precio cambia de regla a partir de una fecha: con él solo cabe quitar lo de ese mes (fase 33: si
+  // no, taparía el precio nuevo). La excepción pasa a la regla nueva y se borra ahí: se busca por su ID.
   const em = p.excepcion_mes != null ? p.excepcion_mes : p.veces_mes;
   if (em != null) {
-    if (plan.editar && plan.editar.modo === 'cambioPrecio') return { error: 'Guarda el cambio de precio y lo de este mes por separado.' };
-    const r = planExcepcionMes_(libro, em, esRec, actual, filaRegla, meses);
+    if (plan.editar && plan.editar.modo === 'cambioPrecio' && em.habitual !== true) return { error: 'Guarda el cambio de precio y lo de este mes por separado.' };
+    const r = planExcepcionMes_(libro, em, esRec, actual, filaRegla, meses, { veces: plan.veces, importe: plan.editar && plan.editar.importe });
     if (r.error) return { error: r.error };
     plan.excepcionMes = r.excepcionMes;
   }
