@@ -74,8 +74,23 @@ function doPost(e) {
   }
 }
 
-/** La petición de una persona ya identificada: enruta y devuelve el objeto de la respuesta. */
+// Las que solo leen: se pueden pedir junto a otra acción (fase 35).
+const LECTURAS_ = ['mes', 'ahorros', 'registros', 'ingresos', 'banco'];
+const MAX_LECTURAS_ = 3;
+
+/**
+ * La petición de una persona ya identificada: enruta y devuelve el objeto de la respuesta. Fase 35: con `con: [{ accion, ...parámetros }]`
+ * devuelve además esas lecturas, hechas después de la acción, en el mismo orden y cada una con su `ok`: la app se ahorra otro viaje.
+ */
 function atender_(p, inicio) {
+  const r = atenderUna_(p, inicio);
+  if (r.ok && Array.isArray(p.con)) {
+    r.con = p.con.slice(0, MAX_LECTURAS_).map((x) => (x && LECTURAS_.indexOf(x.accion) >= 0 ? atenderUna_(x, inicio) : { ok: false, error: 'entrada' }));
+  }
+  return r;
+}
+
+function atenderUna_(p, inicio) {
   try {
     if (!Object.prototype.hasOwnProperty.call(ACCIONES_, p.accion)) return { ok: false, error: 'entrada' };
     const accion = ACCIONES_[p.accion];

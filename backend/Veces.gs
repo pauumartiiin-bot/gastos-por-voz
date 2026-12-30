@@ -57,10 +57,11 @@ function veces_(p) {
 /**
  * La respuesta de "registros" (listarRegistros, v1, lee 13 columnas) con las veces de cada recurrente: un número en los
  * mensuales que no son presupuesto y null en el resto. Fase 33: y con sus excepciones, [{ mes, veces, importe, importes }], para que el
- * editor sepa qué meses van distintos sin pedir cada uno. Lo llama ACCIONES_ (Api.gs).
+ * editor sepa qué meses van distintos sin pedir cada uno. Fase 34: y todos los gastos puntuales, no los 20 últimos de la v1 (para buscar). Lo llama ACCIONES_ (Api.gs).
  */
 function conVeces_(r) {
   if (!r || r.ok === false || !r.recurrentes) return r;
+  r.movimientos = todosLosGastos_(libro_());
   const rec = libro_().getSheetByName('Recurrentes');
   const veces = {};
   const dias = {};
@@ -75,6 +76,16 @@ function conVeces_(r) {
       .map((e) => ({ mes: e.mes, veces: e.veces, importe: e.importe == null ? null : redondear2_(e.importe), importes: e.importes }));   // Mes.gs
   });
   return r;
+}
+
+/** Los gastos puntuales, el último apuntado primero: como los de listarRegistros (v1), pero todos. */
+function todosLosGastos_(libro) {
+  const h = libro.getSheetByName('Movimientos');
+  if (h.getLastRow() < 2) return [];
+  const zona = libro.getSpreadsheetTimeZone();
+  return h.getRange(2, 1, h.getLastRow() - 1, COLM.CATEGORIA).getValues().filter((f) => f[0] && f[COLM.FECHA - 1] instanceof Date).map((f) => ({   // COLM, v1
+    id: String(f[0]), fecha: textoFecha_(f[COLM.FECHA - 1], zona), concepto: String(f[COLM.CONCEPTO - 1]),   // Mes.gs
+    importe: Number(f[COLM.IMPORTE - 1]), categoria: String(f[COLM.CATEGORIA - 1]) })).reverse();
 }
 
 /**
