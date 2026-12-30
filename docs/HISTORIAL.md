@@ -4,7 +4,7 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
-**Fase 32 — La app se actualiza sola (v2.26) — en pruebas en el iPhone.** `?v=` 7.31.0. GitHub Pages deja usar la página guardada hasta 10 minutos, así que tras cada cambio no se
+**Fase 32 — La app se actualiza sola (v2.26) — hecha.** Confirmada por Pau en el iPhone; el paso automático de una versión a otra se verá con el próximo cambio. `?v=` 7.31.0. GitHub Pages deja usar la página guardada hasta 10 minutos, así que tras cada cambio no se
 sabía qué versión se estaba probando. Aprobada por Pau. Solo cambia la app.
 - **`buscarVersion`**, al abrir y al volver de segundo plano: pide `index.html` a la red, mira su `?v=` y, si no es el que está en marcha, recarga. Ese `?v=` es el único número de versión.
 - **No interrumpe:** con un panel o un formulario abiertos, escribiendo o moviendo depósitos, lo deja para la próxima vez. **Ni entra en bucle:** una recarga por versión
@@ -12,7 +12,7 @@ sabía qué versión se estaba probando. Aprobada por Pau. Solo cambia la app.
 - La versión se ve en Registros → Ajustes. La política de contenido permite ahora conectar también con la propia web (`connect-src 'self'`).
 - Probado con una web local con la misma caché: en Chromium, con la vieja guardada, pasa sola a la nueva. En WebKit, detecta la nueva y recarga, pero no se pudo reproducir la caché.
 
-**Ajuste de la fase 31: fondo opaco detrás del teclado (v2.25.3) — falta confirmarlo en el iPhone.** `?v=` 7.30.3. Pedido por Pau: el teclado de iOS y su burbuja (↑ ↓ ✓) son
+**Ajuste de la fase 31: fondo opaco detrás del teclado (v2.25.3) — hecho.** Confirmado por Pau en el iPhone. `?v=` 7.30.3. Pedido por Pau: el teclado de iOS y su burbuja (↑ ↓ ✓) son
 transparentes y dejaban ver la página entre el panel y las teclas. Un primer «se sigue viendo»
 llegó a los 4 minutos de publicarlo, seguramente con la versión guardada; en WebKit, el arreglo sale bien. Solo CSS: el panel lleva un borde de abajo del color de fondo, tan alto como la pantalla, que sigue por detrás
 del teclado; y al escribir en la página, sin panel (el token y los formularios de Ahorro), `body::after` hace lo mismo. Solo mientras hay teclado (`con-teclado`).
