@@ -188,7 +188,7 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
   deshace la última acción). Se oculta a los 8 s (`MS_NOTIFICACION`) o al deslizarla hacia abajo (fase 18.1).
 
 ## Estado actual
-Versión 2.25.3 (fase 31, un solo panel para editar), hecha; falta confirmar en el iPhone el fondo opaco detrás del teclado. La 2.22 (fase 28, «Por revisar») sigue en pruebas.
+Versión 2.26 (fase 32, la app se actualiza sola), en pruebas en el iPhone, y el fondo opaco detrás del teclado (fase 31). La 2.22 (fase 28, «Por revisar») sigue en pruebas.
 Falta la fase 28 con el banco real, y medir cuánto tarda en salir una compra (fase 27).
 Las decisiones y las pruebas de cada fase están en `docs/HISTORIAL.md`: cuando aquí pone «Fase N», es allí. Antes de cambiar
 una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la versión y lo pendiente.
@@ -196,7 +196,8 @@ una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la ver
 ## Forma de trabajar
 - Antes de escribir código, presentar un plan breve y esperar confirmación.
 - Commits pequeños con mensajes en español que digan qué y por qué.
-- Cada cambio en `app.js`, `calendario.js`, `depositos.js`, `config.js`, `tema.js` o `styles.css` sube su `?v=` en `index.html` (evita la caché de iOS).
+- Cada cambio en `app.js`, `calendario.js`, `depositos.js`, `config.js`, `tema.js` o `styles.css` sube su `?v=` en `index.html` (evita la caché de iOS). Todos con el
+  mismo número: es la versión que la app enseña en Ajustes y la que compara para actualizarse sola (`buscarVersion`, fase 32).
 - Al terminar una tarea, explicar qué se ha hecho y cómo probarlo.
 - Si el cambio toca la interfaz (GitHub Pages sirve `main`), abrir y fusionar el PR **antes** de pasar las pruebas
   del iPhone, y decirlo al principio del mensaje: «Ya está en `main`, puedes probar en el iPhone».

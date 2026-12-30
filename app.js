@@ -2823,9 +2823,40 @@ document.querySelectorAll('.barra [data-vista]').forEach((b) => {
 const MS_AUSENCIA = 5 * 60 * 1000;
 let ausenteDesde = 0;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) ausenteDesde = Date.now();
-  else if (ausenteDesde && Date.now() - ausenteDesde > MS_AUSENCIA && !$('anadir').open && !$('panel').open && !depositosMoviendose()) cargarVista();
+  if (document.hidden) {
+    ausenteDesde = Date.now();
+    return;
+  }
+  buscarVersion();
+  if (ausenteDesde && Date.now() - ausenteDesde > MS_AUSENCIA && !$('anadir').open && !$('panel').open && !depositosMoviendose()) cargarVista();
 });
+
+/* ---------- Versión (fase 32) ---------- */
+
+// GitHub Pages deja al navegador usar la página guardada hasta 10 minutos. Al abrir la app o volver a ella se mira cuál sirve la web:
+// si es otra, se recarga. El número es el ?v= de index.html, no hay otro que mantener.
+const VERSION = /app\.js\?v=([\d.]+)/.exec(document.querySelector('script[src^="app.js"]').src)[1];
+
+// Recargar borraría lo que se está escribiendo o grabando: se deja para la próxima vez.
+function aMedias() {
+  return !!document.querySelector('dialog[open], main details[open]') || depositosMoviendose() ||
+    document.activeElement.matches('input, select, textarea');
+}
+
+async function buscarVersion() {
+  try {
+    // cache: 'reload' la pide a la red y, de paso, renueva la guardada, que es la que usará la recarga.
+    const r = await fetch(location.pathname + location.search, { cache: 'reload' });
+    const nueva = r.ok && /app\.js\?v=([\d.]+)/.exec(await r.text());
+    if (!nueva || nueva[1] === VERSION || aMedias()) return;
+    // Una sola vez por versión: si la recarga trajera aún la vieja, no se queda dando vueltas.
+    if (sessionStorage.getItem('gastos_recargada') === nueva[1]) return;
+    sessionStorage.setItem('gastos_recargada', nueva[1]);
+    location.reload();
+  } catch (err) {
+    // Sin conexión: se sigue con la que hay.
+  }
+}
 
 /* ---------- Inicio ---------- */
 
@@ -2834,4 +2865,6 @@ addEventListener('scroll', moverOlas, { passive: true });
 aplicarTema(document.documentElement.dataset.tema || temaDelSistema());
 aplicarModoPruebas();
 pintarNivelReposo();
+$('version').textContent = 'Versión ' + VERSION;
 pantallaInicial();
+buscarVersion();
