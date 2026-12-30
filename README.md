@@ -10,7 +10,7 @@ y el código lo valida antes de guardarlo en Google Sheets. Nada se guarda sin q
   &nbsp;
   <img src="docs/calendario-claro.png" alt="Mes: un calendario en el que cada día se llena según lo gastado, en lila, y lo que falta por pagar, en rosa" width="250">
   &nbsp;
-  <img src="docs/registros-oscuro.png" alt="Mis registros, en tema oscuro" width="250">
+  <img src="docs/registros-oscuro.png" alt="Registros en tres cajones, fijos, gastos e ingresos, con un buscador, en tema oscuro" width="250">
 </p>
 
 **Evaluación con 30 audios reales: 25/30 aciertos y 0 errores silenciosos** (ningún dato erróneo guardado sin
@@ -28,7 +28,9 @@ con Claude Haiku y la validaba con código. La **v2** (este repositorio) añade:
 
 - **Dictado por voz** con Whisper (vía Groq), pensado para usarlo en diez segundos desde el iPhone.
 - **App propia instalable** (HTML, CSS y JavaScript sin frameworks, servida en GitHub Pages).
-- **Mis registros**: ver, editar, dar de baja y eliminar gastos e ingresos, siempre con *Deshacer*.
+- **Registros** (v2.28): todo lo apuntado en tres cajones, con un buscador por nombre, categoría, mes o importe. Se edita, se da de baja
+  y se elimina, siempre con *Deshacer*.
+- **Sin esperas** (v2.29): al abrir se ve al momento lo de la última vez y se actualiza por detrás. [Cómo funciona](#latencia-no-esperar-en-vez-de-correr).
 - **Inicio y Mes** (v2.24): la portada dice cómo voy (lo que queda y cada categoría) y el calendario, qué pasó y cuándo.
   [Cómo funciona](#inicio-y-calendario-una-pregunta-por-pantalla).
 - **El mes en cifras** (v2.1): el mes elegido con ingreso, previsto y restante, los gastos por categoría y una barra en
@@ -323,6 +325,24 @@ mano en las dos, en el botón central.
 El calendario **no necesitó nada nuevo en el servidor**. Mi mes de presupuesto va de nómina a nómina y el calendario, del 1 al 31: un
 gasto del 29 de diciembre cuenta para enero. Así que pide dos meses, el que se ve y el siguiente, y reparte por días lo que cae dentro.
 Una línea marca el día en que empieza el otro mes. Los cargos fijos salen en el día de su regla, que puede no ser el del cobro real.
+
+## Latencia: no esperar en vez de correr
+
+Apps Script tarda uno o dos segundos en contestar, haga lo que haga. En vez de cambiar de servidor, la app deja de esperarlo:
+
+- **Abre con la copia de la última vez**, guardada en el móvil, y la actualiza por detrás ([`datos.js`](datos.js)).
+- **Se adelanta:** pide los datos antes de cargar el resto de la app, y los de las otras pestañas mientras miras la primera.
+- **Guarda por detrás:** el panel se cierra al momento. Si algo falla, vuelve con lo que habías escrito.
+- **Un viaje en vez de dos:** la respuesta de guardar trae también el mes ya recalculado por la hoja.
+
+| Con red móvil imitada | Antes | Ahora |
+|---|---|---|
+| Volver a abrir, con datos | 2,6 s | 0,6 s |
+| Abrir por primera vez | 4,5 s | 3,5 s |
+| Entrar en Registros | 1,8 s | 0,2 s |
+| Cerrar el panel al guardar | 2,2 s | 0,1 s |
+
+Las cifras las sigue calculando solo la hoja: la copia es lo último que ella dijo, nunca un cálculo de la app.
 
 ## Los gastos del banco: «Por revisar»
 

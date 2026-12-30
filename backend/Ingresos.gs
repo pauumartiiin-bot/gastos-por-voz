@@ -17,7 +17,6 @@ const ING_ARRASTRE_ = 'arrastre';                       // fase 15: solo lo escr
 const ING_MAX_IMPORTE_ = 100000;
 const ING_MAX_CONCEPTO_ = 60;
 const ING_DIAS_FUTURO_ = 60;
-const ING_ULTIMOS_ = 20;
 const ING_FORMATOS_ = { 2: 'dd/mm/yyyy', 6: '#,##0.00 "€"', 8: 'dd/mm/yyyy hh:mm' };
 const ING_NOMBRES_MES_ = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre',
   'octubre', 'noviembre', 'diciembre'];
@@ -41,7 +40,7 @@ function ingresos_() {
   return {
     hoy: Utilities.formatDate(new Date(), zona, 'yyyy-MM-dd'),
     meses: meses,
-    ingresos: lista.sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id)).slice(0, ING_ULTIMOS_)
+    ingresos: lista.sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id))   // todos (fase 34): se buscan en «Registros»
   };
 }
 

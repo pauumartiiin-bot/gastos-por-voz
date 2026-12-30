@@ -1,7 +1,6 @@
 // Fases 7–10: «Crear» (dictar → vista previa → guardar o corregir, y nuevo gasto, ingreso o categoría con formulario),
 // «Mes» (con pagos) y «Mis registros» (también los ingresos).
 
-const CLAVE_TOKEN = 'gastos_token';
 const CLAVE_TEMA = 'gastos_tema';
 const CLAVE_PRUEBAS = 'gastos_pruebas';
 
@@ -16,18 +15,6 @@ let trozos = [];
 let mime = '';
 let ultima = null;       // última propuesta del servidor (para Guardar / Corregir)
 let corrigiendo = false; // si es true, la próxima grabación es una corrección
-
-/* ---------- Almacenamiento (puede fallar en modo privado) ---------- */
-
-function leer(clave) {
-  try { return localStorage.getItem(clave); } catch (e) { return null; }
-}
-function escribir(clave, valor) {
-  try {
-    if (valor == null) localStorage.removeItem(clave);
-    else localStorage.setItem(clave, valor);
-  } catch (e) { /* sin almacenamiento: la app sigue funcionando en esta sesión */ }
-}
 
 /* ---------- Vistas ---------- */
 
@@ -67,8 +54,86 @@ function cargarVista() {
 // Tras un cambio que puede afectar a cualquier mes: nada de lo guardado vale.
 function refrescarTodo() {
   cacheMes.clear();
-  if (vistaActual !== 'registros') registros = null;   // ahí se están viendo: se cambian al llegar
-  return cargarVista();
+  olvidarRegistros(vistaActual !== 'registros');   // ahí se están viendo: se cambian al llegar
+  const carga = cargarVista();
+  adelantadas.clear();   // lo que vino con el cambio ya está cogido; lo que nadie quiso, sobra
+  return carga;
+}
+
+/* ---------- Abrir deprisa (fase 35) ---------- */
+
+const MAX_MESES_COPIA = 5;
+const MS_OCIOSA = 4000;
+let esperaCopia = 0;
+let esperaPrecarga = 0;
+
+// La copia se escribe un poco después del último cambio, y al dejar la app.
+function guardarCopia() {
+  clearTimeout(esperaCopia);
+  esperaCopia = setTimeout(escribirCopia, 800);
+}
+
+function escribirCopia() {
+  clearTimeout(esperaCopia);
+  if (copiaCerrada || !leer(CLAVE_TOKEN) || !cacheMes.size) return;
+  const meses = [...cacheMes.values()];
+  meses.sort((a, b) => (b.etiqueta === mesPorDefecto) - (a.etiqueta === mesPorDefecto));   // el de la portada no puede faltar
+  escribir(CLAVE_COPIA, JSON.stringify({ version: VERSION, porDefecto: mesPorDefecto, meses: meses.slice(0, MAX_MESES_COPIA), ahorros: datosAhorro, registros,
+    periodos: calPeriodos, bandeja }));
+}
+
+// Lo de la última vez, a la vista mientras llega lo de ahora. Una copia de otra versión no se usa: puede tener otra forma.
+function restaurarCopia() {
+  if (!copia || copia.version !== VERSION) return;
+  const ahora = new Date();
+  const hoy = isoDia({ ano: ahora.getFullYear(), mes: ahora.getMonth() }, ahora.getDate());   // calendario.js; el «hoy» guardado es de otro día
+  const con = (x) => (x ? { ...x, hoy } : null);
+  mesPorDefecto = copia.porDefecto;
+  copia.meses.forEach((m) => {
+    m.categorias.forEach((k) => [...k.reglas, ...k.movimientos].forEach((g) => { delete g.guardando; }));
+    cacheMes.set(m.etiqueta, m);
+    calMeses = m.meses;
+  });
+  registros = con(copia.registros);
+  calPeriodos = copia.periodos || [];
+  datosAhorro = con(copia.ahorros);
+  if (datosAhorro) pintarAhorro();
+  bandeja = con(copia.bandeja);
+  if (bandeja) pintarBandeja();
+}
+
+// Con «Inicio» ya al día, se trae lo de las otras pestañas y lo que necesitan los editores. Los meses escriben en la hoja y hacen esperar a
+// quien guarde algo, así que van de uno en uno, solo si faltan y tras un rato sin hacer nada.
+function precargar() {
+  if (!registrosAlDia) pedirRegistros().catch(() => {});
+  clearTimeout(esperaPrecarga);
+  if (!calMeses.length) calMeses = mesDatos.meses;
+  esperaPrecarga = setTimeout(async () => {
+    const i = calMeses.indexOf(etiquetaDeHoy());
+    for (const e of i < 0 ? [] : calMeses.slice(i, i + 2)) {
+      if (document.hidden || vistaActual !== 'inicio' || document.querySelector('dialog[open]')) return;
+      if (!cacheMes.has(e)) await pedirMes(e).catch(() => {});
+    }
+  }, MS_OCIOSA);
+}
+
+// La pantalla de carga (index.html) está desde el primer instante y se va cuando hay algo que ver.
+const MS_CARGA_MINIMA = 600;   // menos sería un parpadeo
+let relojesCarga = [];
+
+function mostrarCarga() {
+  const decir = (ms, texto) => setTimeout(() => { $('carga-texto').textContent = texto; }, ms);
+  relojesCarga = [decir(1500, 'Preparando tu mes…'), decir(9000, 'Está tardando más de lo normal…')];
+}
+
+function quitarCarga() {
+  const carga = $('carga');
+  if (!carga || carga.classList.contains('fuera')) return;
+  relojesCarga.forEach(clearTimeout);
+  setTimeout(() => {
+    carga.classList.add('fuera');
+    setTimeout(() => carga.remove(), 350);
+  }, Math.max(0, MS_CARGA_MINIMA - performance.now()));
 }
 
 // Sin token solo se ve la pantalla para introducirlo.
@@ -77,6 +142,7 @@ function pantallaInicial() {
   mostrar('vista-token', !hayToken);
   mostrar('barra', hayToken);
   if (hayToken) return irA('inicio');
+  quitarCarga();
   vistaActual = null;
   vistaConAgua(false);
   VISTAS.forEach((v) => mostrar('vista-' + v, false));
@@ -193,17 +259,10 @@ async function api(accion, params = {}) {
     throw new Error('Falta el token.');
   }
 
-  // text/plain evita el preflight de CORS; Apps Script responde con una redirección.
-  const res = await fetch(CONFIG.API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ t: token, accion, ...params }),
-    redirect: 'follow'
-  });
-  const datos = await res.json();
+  const datos = await pedir(accion, params);   // datos.js: puede estar ya en camino
   if (!datos.ok) {
     if (datos.error === 'token') {
-      escribir(CLAVE_TOKEN, null);
+      cambiarToken(null);
       pantallaInicial();
     }
     const err = new Error(datos.mensaje || MENSAJES[datos.error] || 'Error: ' + datos.error);
@@ -211,6 +270,25 @@ async function api(accion, params = {}) {
     throw err;
   }
   return datos;
+}
+
+// Un cambio que trae de vuelta, además, lo que la pantalla iba a pedir justo después: un viaje en vez de dos. Lo recoge refrescarTodo().
+async function apiConLecturas(accion, params = {}) {
+  const con = lecturasDeLaVista();
+  const r = await api(accion, { ...params, con });
+  (r.con || []).forEach((x, i) => {
+    const { accion: lectura, ...resto } = con[i];
+    if (x && x.ok) adelantar(lectura, resto, Promise.resolve(x));
+  });
+  delete r.con;
+  return r;
+}
+
+function lecturasDeLaVista() {
+  if (vistaActual === 'inicio') return [{ accion: 'mes', ...(mesDestino && { etiqueta: mesDestino }) }, { accion: 'ahorros' }];
+  if (vistaActual === 'calendario') return [{ accion: 'mes', etiqueta: calEtiqueta }];
+  if (vistaActual === 'registros') return [{ accion: 'registros' }, { accion: 'ingresos' }];
+  return [];   // «Ahorro»: sus acciones ya traen los totales
 }
 
 /* ---------- Estado y vista previa ---------- */
@@ -446,18 +524,6 @@ async function dictar(blob) {
   }
 }
 
-// Desactiva el botón mientras dura la acción; solo se reactiva si falla (para reintentar).
-async function ejecutar(btn, mensajeEspera, fn) {
-  btn.disabled = true;
-  estado(mensajeEspera);
-  try {
-    await fn();
-  } catch (err) {
-    estado(err.message, true);
-    btn.disabled = false;
-  }
-}
-
 /* ---------- Notificación flotante con Deshacer ---------- */
 
 // Una sola para las dos vistas: el servidor solo puede deshacer la última acción.
@@ -476,6 +542,13 @@ function notificar(texto, conDeshacer, esError = false) {
   n.style.opacity = '';
   mostrar('notificacion', true);
   programarCierre(conDeshacer ? MS_NOTIFICACION : 3000);
+}
+
+// Se queda hasta que otra la sustituya.
+function notificarEspera(texto) {
+  notificar(texto, false);
+  clearTimeout(temporizador);
+  finNotificacion = Infinity;
 }
 
 function programarCierre(ms) {
@@ -837,6 +910,7 @@ async function apuntarIngreso(e) {
 /* ---------- Mes (fase 7), casillas de pagado (8.3) y caché de meses (8.4) ---------- */
 
 let mesDatos = null;    // mes en pantalla (una respuesta de "mes", del servidor o de la caché)
+let mesPorDefecto = null;   // la etiqueta del que toca, según el servidor
 let mesDestino = null;  // mes al que apuntan las flechas: cambia en cada toque, antes de que llegue la respuesta
 let esperaMes = 0;      // temporizador de la petición
 let peticionMes = 0;    // red de seguridad: si llegan respuestas desordenadas, solo vale la última
@@ -860,11 +934,14 @@ function estadoMes(mensaje, esError = false) {
 // Pide un mes y lo guarda en la caché. Si mientras tanto se marcó una casilla de ese mes, la respuesta puede no traerla: manda la
 // caché (vieja). Sin etiqueta, el servidor devuelve el mes por defecto.
 async function pedirMes(etiqueta) {
-  const cambios = etiqueta ? pagosDe(etiqueta).cambios : 0;
+  const esperado = etiqueta || mesPorDefecto;
+  const cambios = esperado ? pagosDe(esperado).cambios : 0;
   const r = await api('mes', etiqueta ? { etiqueta } : {});
   const pagos = pagosDe(r.etiqueta);
-  const vieja = !!etiqueta && cacheMes.has(r.etiqueta) && (pagos.cambios !== cambios || pagos.enVuelo > 0);
+  const vieja = r.etiqueta === esperado && cacheMes.has(r.etiqueta) && (pagos.cambios !== cambios || pagos.enVuelo > 0);
   if (!vieja) cacheMes.set(r.etiqueta, r);
+  mesPorDefecto = r.por_defecto;
+  guardarCopia();
   return { datos: cacheMes.get(r.etiqueta), vieja };
 }
 
@@ -872,8 +949,11 @@ async function pedirMes(etiqueta) {
 async function cargarMes(etiqueta) {
   clearTimeout(esperaMes);
   const n = ++peticionMes;
-  const guardado = etiqueta ? cacheMes.get(etiqueta) : null;
-  if (guardado) mostrarGuardado(guardado);
+  const guardado = cacheMes.get(etiqueta || mesPorDefecto);   // sin etiqueta, al abrir: el de la copia; si ya toca otro, llega con la respuesta
+  if (guardado) {
+    mesDestino = guardado.etiqueta;
+    mostrarGuardado(guardado);
+  }
   else atenuarMes(true);
   try {
     const { datos, vieja } = await pedirMes(etiqueta);
@@ -882,7 +962,9 @@ async function cargarMes(etiqueta) {
     mesDestino = datos.etiqueta;
     estadoMes('');
     pintarMes(vieja ? 'caché' : 'servidor');
+    precargar();
   } catch (err) {
+    quitarCarga();
     if (n !== peticionMes) return;
     estadoMes((guardado ? 'No se ha podido actualizar: ' : '') + err.message, true);
     // Vuelve al mes que se está viendo: el título no puede quedarse en uno que no ha cargado.
@@ -967,6 +1049,7 @@ function fechaCorta(iso) {
 }
 
 function pintarMes(origen) {
+  quitarCarga();
   $('vista-inicio').classList.remove('sin-datos');   // fuera las siluetas de la primera carga
   const r = mesDatos;
   const c = r.cabecera;
@@ -1378,6 +1461,7 @@ async function pedirAhorroMes() {
   try {
     datosAhorro = await api('ahorros');
     ahorroFallo = false;
+    guardarCopia();
     pintarAhorro();
   } catch (err) {
     ahorroFallo = true;   // se queda lo que hubiera: el mes no depende del ahorro
@@ -1529,7 +1613,12 @@ function prepararPanel(panel, agarre, alCerrar) {
   agarre.querySelector('[data-cerrar]').addEventListener('click', () => panel.close());
   panel.addEventListener('click', (e) => { if (e.target === panel) panel.close(); });
   // El aviso llega un poco después: si entre medias se abrió otra cosa, no es para ella.
-  panel.addEventListener('close', () => { if (!panel.open) alCerrar(); });
+  panel.addEventListener('close', () => {
+    if (panel.open) return;
+    alCerrar();
+    const pendiente = !document.querySelector('dialog[open]') && alCerrarPanel.shift();
+    if (pendiente) pendiente();
+  });
   sujetarFondo(panel);
 }
 
@@ -1639,22 +1728,57 @@ function avisarEditor(texto, esError = false) {
   if (texto) mensajeEditor.scrollIntoView({ block: 'nearest' });
 }
 
-// Lo que hace un botón de un editor: avisa, llama al servidor y, si va bien, cierra el panel con su Deshacer. Si falla, lo escrito
-// se queda para corregirlo.
+// Lo que hace un botón de un editor. El panel se cierra ya y el servidor trabaja por detrás (fase 35): cuando acaba, la notificación lo dice, con
+// su Deshacer, y las cifras cambian a la vez. Si falla, el editor vuelve con lo escrito y el motivo.
 async function ejecutarEditor(btn, mensajeEspera, fn) {
   btn.disabled = true;
-  avisarEditor(mensajeEspera);
-  try {
-    const r = await fn();
-    cerrarEditor(false);
-    repintarMesPendiente = null;
-    notificar(r.desc, true);
-    aplicarAhorro(r);   // si trae los totales del ahorro, ya se ven
-    await refrescarTodo();
-  } catch (err) {
-    avisarEditor(err.message, true);
+  avisarEditor('');
+  let fallo = null;
+  const guardando = (async () => fn())().catch((err) => { fallo = err; });
+  await new Promise((r) => setTimeout(r));   // lo que se comprueba aquí, sin servidor (un importe vacío), falla antes de cerrar nada
+  if (fallo) {
+    avisarEditor(fallo.message, true);
     btn.disabled = false;
+    return;
   }
+  const editor = apartarEditor();
+  notificarEspera(mensajeEspera);
+  const r = await guardando;
+  if (fallo) {
+    btn.disabled = false;
+    cerrarNotificacion();
+    cuandoNoHayaPanel(() => devolverEditor(editor, fallo.message));
+    return;
+  }
+  repintarMesPendiente = null;
+  notificar(r.desc, true);
+  aplicarAhorro(r);   // si trae los totales del ahorro, ya se ven
+  await refrescarTodo().catch(() => {});   // cada vista dice sus errores
+}
+
+// El editor con todo lo escrito, fuera del panel, por si hay que devolverlo.
+function apartarEditor() {
+  const e = { titulo: $('panel-titulo').textContent, sub: $('panel-sub').textContent, volver: volverPanel, mensaje: mensajeEditor,
+    ficha: $('panel').classList.contains('con-ficha'), nombre: [...$('panel-nombre').childNodes], cuerpo: [...$('panel-cuerpo').childNodes] };
+  cerrarEditor(false);
+  return e;
+}
+
+function devolverEditor(e, error) {
+  abrirPanel(e.titulo, e.sub, document.createDocumentFragment(), e.volver);
+  $('panel-cuerpo').replaceChildren(...e.cuerpo);
+  $('panel-nombre').replaceChildren(...e.nombre);
+  $('panel').classList.toggle('con-ficha', e.ficha);
+  mensajeEditor = e.mensaje;
+  avisarEditor(error, true);
+}
+
+// Si mientras tanto se abrió otra cosa, espera a que se cierre.
+const alCerrarPanel = [];
+
+function cuandoNoHayaPanel(fn) {
+  if (document.querySelector('dialog[open]')) alCerrarPanel.push(fn);
+  else fn();
 }
 
 // Un gasto de «Inicio» o de «Mes»: desde la lista de su categoría o de su día, a la que vuelve la flecha.
@@ -2057,68 +2181,7 @@ function editorAjeno(m) {
   return editor;
 }
 
-/* ---------- Mis registros ---------- */
-
-let registros = null; // "registros" ({ recurrentes, movimientos, categorias, hoy }) + los ingresos de "ingresos"
-
-function estadoRegistros(mensaje, esError = false) {
-  $('estado-registros').textContent = mensaje;
-  $('estado-registros').classList.toggle('error', esError);
-}
-
-// Los gastos, las categorías y los ingresos: para «Mis registros» y para editar desde «Mes» (fase 22).
-async function pedirRegistros() {
-  const [r, i] = await Promise.all([api('registros'), api('ingresos')]);
-  registros = Object.assign(r, { ingresos: i.ingresos, meses: i.meses });
-}
-
-async function cargarRegistros() {
-  estadoRegistros('Cargando…');
-  try {
-    await pedirRegistros();
-    estadoRegistros('');
-    pintarRegistros();
-  } catch (err) {
-    estadoRegistros(err.message, true);
-  }
-}
-
-function pintarRegistros() {
-  $('vista-registros').classList.remove('sin-datos');
-  pintarLista('lista-recurrentes', registros.recurrentes, 'Recurrentes', 'No tienes gastos recurrentes activos.');
-  pintarLista('lista-movimientos', registros.movimientos, 'Movimientos', 'Todavía no hay gastos puntuales.');
-  $('lista-ingresos').replaceChildren(...(registros.ingresos.length
-    ? registros.ingresos.map(tarjetaIngreso)
-    : [crear('p', 'vacio', 'Todavía no hay ingresos apuntados.')]));
-}
-
-function pintarLista(id, items, hoja, textoVacio) {
-  $(id).replaceChildren(...(items.length
-    ? items.map((r) => tarjetaRegistro(r, hoja))
-    : [crear('p', 'vacio', textoVacio)]));
-}
-
-function tarjetaRegistro(r, hoja) {
-  const esRec = hoja === 'Recurrentes';
-  const chips = [];
-  if (esRec) chips.push(crear('span', 'chip chip-prim', textoFrecuencia({ frecuencia: r.frecuencia, cada_meses: r.cada_meses, veces: r.veces })));
-  else chips.push(crear('span', 'chip', fecha(r.fecha)));
-  if (r.categoria) chips.push(crear('span', 'chip chip-acento', r.categoria));
-  if (esRec && r.tipo === 'presupuesto') chips.push(crear('span', 'chip', 'Presupuesto'));
-  if (esRec) chips.push(crear('span', 'chip', 'Desde ' + fecha(r.inicio)));
-  if (esRec && r.fin) chips.push(crear('span', 'chip', 'Hasta ' + fecha(r.fin)));
-  return tarjetaLista(r.concepto, r.importe, chips, {
-    sub: [esRec ? (r.tipo === 'presupuesto' ? 'Presupuesto' : 'Cargo fijo') : nombreDia(r.fecha), r.categoria].filter((x) => x).join(' · '),
-    crearEditor: () => editorRegistro(r, hoja, esRec ? dondeHoy(r) : {})
-  });
-}
-
-// Ingreso (fase 9): se ve con su tipo y el mes al que va. Desde la 18.3 se edita (editorIngreso).
-function tarjetaIngreso(i) {
-  const chips = [crear('span', 'chip', fecha(i.fecha)), crear('span', 'chip chip-prim', i.tipo),
-    crear('span', 'chip chip-acento', partirEtiqueta(i.mes)[0])];
-  return tarjetaLista(i.concepto, i.importe, chips, { sub: 'Ingreso de ' + partirEtiqueta(i.mes)[0], crearEditor: () => editorIngreso(i) });
-}
+/* ---------- Piezas de las listas y los formularios ---------- */
 
 // Tarjeta de una lista (concepto, importe y chips): al tocarla sube su editor en el panel.
 function tarjetaLista(concepto, importe, chips, editor) {
@@ -2190,6 +2253,7 @@ async function cargarBandeja() {
   if (mia !== peticionBandeja || leer(CLAVE_TOKEN) !== token) return;
   if (!r.conectado) tokenSinBanco = token;
   bandeja = r;
+  guardarCopia();
   pintarBandeja();
 }
 
@@ -2372,14 +2436,29 @@ boton.addEventListener('click', () => {
   else empezar();
 });
 
-$('guardar').addEventListener('click', () => ejecutar($('guardar'), 'Guardando…', async () => {
-  const r = await api('guardar', { interpretacion: ultima.interpretacion, frase: ultima.frase });
+// Guardar lo dictado: el panel se cierra ya; si falla, vuelve con la propuesta y el motivo.
+$('guardar').addEventListener('click', async () => {
+  const propuesta = ultima;
   ultima = null;
   corrigiendo = false;
   mostrar('previa', false);
   estado('Toca y di tu gasto');
-  trasAnadir('✓ ' + r.datos.concepto + ' · ' + euros(r.datos.importe) + ' guardado en ' + r.hoja);
-}));
+  cerrarAnadir();
+  notificarEspera('Guardando…');
+  try {
+    const r = await apiConLecturas('guardar', { interpretacion: propuesta.interpretacion, frase: propuesta.frase });
+    notificar('✓ ' + r.datos.concepto + ' · ' + euros(r.datos.importe) + ' guardado en ' + r.hoja, true);
+    refrescarTodo();
+  } catch (err) {
+    cerrarNotificacion();
+    cuandoNoHayaPanel(() => {
+      ultima = propuesta;
+      pintarPrevia(propuesta);
+      abrirAnadir();
+      estado(err.message, true);
+    });
+  }
+});
 
 $('corregir').addEventListener('click', () => {
   corrigiendo = true;
@@ -2408,7 +2487,7 @@ $('deshacer').addEventListener('click', async (e) => {
   $('deshacer').disabled = true;
   $('notificacion-texto').textContent = 'Deshaciendo…';
   try {
-    const r = await api('deshacer');
+    const r = await apiConLecturas('deshacer');
     notificar('↩︎ Deshecho: ' + r.desc, false);
     cerrarEditor(false);   // fase 22: sus datos ya no valen
     repintarMesPendiente = null;
@@ -2422,14 +2501,13 @@ $('form-token').addEventListener('submit', (e) => {
   e.preventDefault();
   const token = $('campo-token').value.trim();
   if (!token) return;
-  escribir(CLAVE_TOKEN, token);
-  $('campo-token').value = '';
-  pantallaInicial();
+  cambiarToken(token);
+  location.reload();   // desde cero: nada de otra persona en memoria
 });
 
 $('borrar-token').addEventListener('click', () => {
-  escribir(CLAVE_TOKEN, null);
-  pantallaInicial();
+  cambiarToken(null);
+  location.reload();
 });
 
 $('tema').addEventListener('click', () => {
@@ -2483,6 +2561,14 @@ $('mover-listo').addEventListener('click', terminarMudanza);
 $('mover-restablecer').addEventListener('click', () => restablecerOrden(depositosPorDefecto()));
 
 prepararPanel($('panel'), $('panel-agarre'), cerrarEditor);
+prepararPanel($('ajustes'), $('ajustes-agarre'), () => {});
+$('abrir-ajustes').addEventListener('click', () => $('ajustes').showModal());
+$('buscar').addEventListener('input', pintarRegistros);
+$('buscar-borrar').addEventListener('click', () => {
+  $('buscar').value = '';
+  pintarRegistros();
+  $('buscar').focus();
+});
 $('panel-volver').addEventListener('click', () => volverPanel && volverPanel());
 
 // Fase 30: dictar y añadir, en el botón central.
@@ -2510,6 +2596,7 @@ const MS_AUSENCIA = 5 * 60 * 1000;
 let ausenteDesde = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    escribirCopia();
     ausenteDesde = Date.now();
     return;
   }
@@ -2525,7 +2612,7 @@ const VERSION = /app\.js\?v=([\d.]+)/.exec(document.querySelector('script[src^="
 
 // Recargar borraría lo que se está escribiendo o grabando: se deja para la próxima vez.
 function aMedias() {
-  return !!document.querySelector('dialog[open], main details[open]') || depositosMoviendose() ||
+  return !!document.querySelector('dialog[open], main .plegable[open]') || depositosMoviendose() ||
     document.activeElement.matches('input, select, textarea');
 }
 
@@ -2552,5 +2639,7 @@ aplicarTema(document.documentElement.dataset.tema || temaDelSistema());
 aplicarModoPruebas();
 pintarNivelReposo();
 $('version').textContent = 'Versión ' + VERSION;
+mostrarCarga();
+restaurarCopia();
 pantallaInicial();
 buscarVersion();

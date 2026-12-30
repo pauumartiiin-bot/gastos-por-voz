@@ -4,7 +4,27 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
-**Fase 33 — La ficha de editar y «solo este mes» en todo (v2.27) — en pruebas.** `?v=` 7.32.0. Pedida por Pau: una pantalla de edición más sencilla y visual sin perder funciones, y poder
+**Fase 35 — Abrir y guardar sin esperar (v2.29) — en pruebas.** `?v=` 7.34.0. Pedida por Pau: que cargue todo lo rápido que se pueda, y una pantalla de carga en vez de Inicio sin datos. Elegidas cuatro
+mejoras de una lista medida; quedan fuera, por ahora, el *service worker* (se verá después), calcular el mes en la app (habría dos sitios calculando) y cambiar de servidor. Sin migración.
+- **La copia** (`datos.js`): lo último que se vio se guarda en el móvil y se enseña al abrir, con «Actualizando…», mientras llega lo de ahora. Se borra al quitar o cambiar el token (y la página se recarga, para
+  que no quede nada de otra persona en memoria) y no se usa si es de otra versión. El «hoy» guardado se cambia por el del día.
+- **Adelantarse:** las peticiones de Inicio salen desde la cabecera de la página, sin esperar al resto. Con Inicio al día se precargan Registros y, tras 4 s sin tocar nada, los dos meses del calendario: van
+  aparte porque escriben en la hoja (Resumen!B1) y harían esperar a quien guarde.
+- **Un viaje en vez de dos:** cualquier acción admite `con`, las lecturas que la pantalla iba a pedir después (`atender_`, Api.gs). Con el servidor anterior no hace nada y todo sigue como antes.
+- **Guardar por detrás:** el panel se cierra al momento, la notificación dice «Guardando…» y, al acabar, cambian las cifras. Si falla, el editor vuelve con lo escrito y el motivo (si se abrió otra cosa, al
+  cerrarla). Lo que se puede comprobar sin servidor se dice antes de cerrar. También al guardar lo dictado.
+- **Pantalla de carga:** en el HTML, con el agua subiendo; mínimo 0,6 s para que no parpadee y, pase lo que pase, se va a los 20 s.
+Medido en local con red móvil y CPU imitadas, y un servidor que tarda lo que se midió en su día (no es un iPhone): volver a abrir con datos, 2,6 → 0,6 s; la primera vez, 4,5 → 3,5 s; Registros, 1,8 → 0,2 s;
+cerrar el panel al guardar, 2,2 → 0,1 s; cifras nuevas tras guardar, 4,7 → 3,8 s.
+
+**Fase 34 — Registros: cajones y buscador (v2.28) — en pruebas.** Sale con la 35. Pedida por Pau: más recogido y que se encuentre cualquier cosa. Elegida entre dos maquetas («Buscador» y «Cajones») → Cajones, que
+también tiene buscador. Sin migración.
+- **Tres cajones** (`registros.js`): Fijos por categoría, Gastos e Ingresos por mes. Se rellenan al abrirse. Lo que «sale al mes» en los fijos es una media para hacerse una idea (un anual, su doceava parte).
+- **El buscador** mira nombre, categoría, tipo, mes, año, día (19/12) e importe; con varias palabras, tienen que estar todas. Enseña hasta 100.
+- **Todo lo apuntado:** `registros` daba los 20 últimos gastos (v1) e `ingresos`, los 20 últimos ingresos; ahora los dos dan todos. La v1 no se toca: `conVeces_` añade la lista entera.
+- Los ajustes pasan a un panel, detrás del botón de arriba.
+
+**Fase 33 — La ficha de editar y «solo este mes» en todo (v2.27) — hecha.** Confirmada por Pau en la hoja, en Apps Script y en el iPhone. `?v=` 7.32.0. Pedida por Pau: una pantalla de edición más sencilla y visual sin perder funciones, y poder
 cambiar cualquier importe solo ese mes, también en las barras. Elegida entre dos maquetas («Ficha» y «Depósito») → la Ficha, con las barras de meses de la otra. Después pidió que un cargo de
 varias veces al mes pudiera tener un importe distinto cada vez. **Cambia la hoja** (`aplicarFase33()` y `aplicarFase33EnTodas()`), Apps Script y la app.
 - **La hoja:** Cálculo!S (el importe de una vez ese mes) deja de mirar el tipo y la frecuencia: vale para presupuestos, semanales y anuales. Excepciones!G «Importes» («13 + 12») guarda el de cada
