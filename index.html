@@ -9,13 +9,13 @@
   <title>Gastos por voz</title>
 
   <!-- Se ejecuta antes de pintar nada, para evitar un parpadeo del tema equivocado -->
-  <script src="tema.js?v=7.34.0"></script>
+  <script src="tema.js?v=7.35.0"></script>
 
   <!-- Los datos se piden ya, mientras se descarga lo demás -->
   <link rel="preconnect" href="https://script.google.com" crossorigin>
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
-  <script src="config.js?v=7.34.0"></script>
-  <script src="datos.js?v=7.34.0"></script>
+  <script src="config.js?v=7.35.0"></script>
+  <script src="datos.js?v=7.35.0"></script>
 
   <!-- Instalable en la pantalla de inicio: se abre sin las barras de Safari -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -24,13 +24,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Gastos">
-  <meta name="theme-color" content="#EAE3FC">
+  <meta name="theme-color" content="#F8F7FC">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap">
   <!-- ?v= obliga al navegador a descargar los archivos nuevos en cada versión -->
-  <link rel="stylesheet" href="styles.css?v=7.34.0">
+  <link rel="stylesheet" href="styles.css?v=7.35.0">
 </head>
 <body>
   <!-- Pantalla de carga: está desde el primer instante y la quita app.js cuando hay datos que ver -->
@@ -47,7 +47,6 @@
     </div>
   </div>
 
-  <div class="manchas" aria-hidden="true"><i></i><i></i><i></i></div>
 
   <main class="app">
     <header class="cabecera">
@@ -99,8 +98,8 @@
           </div>
           <div id="mes-ahorro" class="mes-ahorro"><dt id="mes-ahorro-texto">Apartado a ahorro</dt><dd id="mes-ahorro-importe"></dd></div>
         </dl>
-        <p id="estado-mes" class="estado" role="status" aria-live="polite"></p>
       </div>
+      <p id="estado-mes" class="estado" role="status" aria-live="polite"></p>
       <div id="zona-depositos" class="zona-depositos">
         <div id="bandeja-inicio"></div>
         <!-- Fijos: el ahorro y las categorías con presupuesto. El resto, en la fila que se desliza -->
@@ -158,8 +157,8 @@
           <div><dt id="ahorro-pareja-nombre">Pareja</dt><dd id="ahorro-pareja">—</dd></div>
         </dl>
         <p id="ahorro-programado" class="ahorro-programado oculto"></p>
-        <p id="estado-ahorro" class="estado" role="status" aria-live="polite"></p>
       </div>
+      <p id="estado-ahorro" class="estado" role="status" aria-live="polite"></p>
       <div id="ahorro-objetivo" class="tarjeta ahorro-objetivo" aria-label="Objetivo">
         <div class="hueco hueco-linea" aria-hidden="true"></div>
         <div class="hueco hueco-linea" aria-hidden="true"></div>
@@ -465,10 +464,10 @@
     </button>
   </nav>
 
-  <script src="depositos.js?v=7.34.0"></script>
-  <script src="calendario.js?v=7.34.0"></script>
-  <script src="editor.js?v=7.34.0"></script>
-  <script src="registros.js?v=7.34.0"></script>
-  <script src="app.js?v=7.34.0"></script>
+  <script src="depositos.js?v=7.35.0"></script>
+  <script src="calendario.js?v=7.35.0"></script>
+  <script src="editor.js?v=7.35.0"></script>
+  <script src="registros.js?v=7.35.0"></script>
+  <script src="app.js?v=7.35.0"></script>
 </body>
 </html>

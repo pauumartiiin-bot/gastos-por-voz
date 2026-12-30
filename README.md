@@ -390,6 +390,8 @@ acabaría en «Nora»; por eso la frase solo nombra la categoría elegida.
 | La app se actualiza sola comparando su `?v=` con el de la web | Un *service worker* | Sin caché propia que mantener; a cambio, sin conexión no se abre |
 | Si cada vez cuesta distinto, la hoja guarda la media y, aparte, el detalle | Cambiar la fórmula del total para sumar una lista | La media por las veces da la suma exacta: ninguna fórmula de después se entera |
 | Al cambiar un importe, vale «solo este mes» salvo que elijas otra cosa | Desde ese mes en adelante, como al principio | Un error afecta a un mes y no a todos |
+| Dos colores con significado: lavanda para todo y rosa solo para el ahorro y lo que falta por pagar | Un color por categoría | El color dice algo y no hay que aprenderse una leyenda |
+| Los tonos del modo oscuro, elegidos aparte | Oscurecer los claros mezclándolos con el fondo | Mezclados perdían fuerza: el lavanda salía gris y el rosa, marrón |
 | Todo se edita en el mismo panel, que sube desde abajo | Desplegar el editor dentro de cada lista, como al principio | La lista no se mueve mientras escribes, y hay un solo camino que probar en vez de tres |
 | Dos pantallas: «Inicio» (cómo voy) y «Mes» (qué pasó y cuándo) | Una sola con todo, que es lo que tuve primero | Cada pantalla contesta una pregunta |
 | El calendario va del 1 al 31 y marca el día en que empieza el mes de nómina | Un calendario de nómina a nómina | Un calendario que empieza el 26 no se reconoce. A cambio, sus sumas no siempre son las de «Inicio» |

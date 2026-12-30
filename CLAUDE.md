@@ -176,14 +176,14 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
 - **Que no se espere (fase 35).** Al abrir se ve la copia de la última vez (`gastos_copia`, borrada al cambiar el token y descartada si cambia la versión) y se actualiza por
   detrás. Guardar cierra el panel ya; si falla, el editor vuelve con lo escrito. Una acción que cambia datos se llama con `apiConLecturas`, y después `refrescarTodo()`.
   La pantalla de carga (`#carga`) está en el HTML desde el primer instante y la quita `quitarCarga`.
-- **Diseño «agua y cristal» (fase 25).** Lo que flota es de cristal (panel de cifras, primera tarjeta, barra y avisos) y lo que
-  se pulsa tiene relieve. El agua de la cabecera es un dato (`nivelar()` en `app.js`): en «Inicio», restante / ingreso (en negativo,
-  sin agua); en «Ahorro», el progreso del objetivo (sin objetivo, un nivel fijo).
+- **Diseño «Calma» (fase 36).** El fondo es liso y el color está en los datos: nada de manchas ni degradados detrás. El agua vive en su tarjeta (`.con-marea`, solo en «Inicio» y
+  «Ahorro») y es un dato (`nivelar()` en `app.js`): restante / ingreso (en negativo, sin agua), o el progreso del objetivo (sin objetivo, un nivel fijo). Lo que se pulsa tiene
+  relieve y lo que flota sobre algo es de cristal (fase 25).
 - Solo se desenfoca (`backdrop-filter`) lo que pasa por encima de algo: hacerlo en todas las tarjetas frena el móvil y no se nota.
 - Al cambiar un color, comprobar el contraste (4,5 o más) sobre el agua, sobre el panel y sobre las tarjetas, en claro y en oscuro.
-- Paleta "Lavanda y ciruela". Claro («Lavanda clara», fase 29): fondo `#F6F3FC`, principal `#6650B0`, acento `#A8436A`,
-  agua `#EAE3FC` → `#B09DEA`; el texto sobre el agua es oscuro (`--sobre-agua`).
-  Oscuro: fondo `#1E1929`, principal `#A99BE0`, acento `#E28AA5`, agua `#17102C` → `#652B45`.
+- Paleta «Dúo» (fase 36): lavanda para todo; el rosa, solo para el ahorro, lo que falta por pagar y los avisos. Claro: fondo `#F8F7FC`, principal `#5F48A6`, acento `#A34269`,
+  agua `#E9E6FD` → `#A99CEB`. Oscuro, «Medianoche»: fondo `#0F0922`, principal `#B3A5F6`, acento `#F5A1BD`, agua `#241749` → `#5A3FA6`. En oscuro los tonos no se mezclan con el
+  fondo (se vuelven grises): cada uno tiene el suyo.
   Todos los colores viven como variables en `styles.css` (`:root` y `:root[data-tema="oscuro"]`); no se
   escriben colores sueltos en el HTML ni en el JS.
 - Tema: por defecto el del sistema; el botón luna/sol lo fija y se guarda en `localStorage` (`gastos_tema`).
@@ -199,7 +199,7 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
   deshace la última acción). Se oculta a los 8 s (`MS_NOTIFICACION`) o al deslizarla hacia abajo (fase 18.1).
 
 ## Estado actual
-Versión 2.29 (fases 34 y 35, Registros y velocidad), hecha. La 2.22 (fase 28, «Por revisar») sigue en pruebas.
+Versión 2.30 (fase 36, «Calma» con la paleta «Dúo»), en pruebas en el iPhone. La 2.22 (fase 28, «Por revisar») sigue en pruebas.
 Falta la fase 28 con el banco real, y medir cuánto tarda en salir una compra (fase 27).
 Las decisiones y las pruebas de cada fase están en `docs/HISTORIAL.md`: cuando aquí pone «Fase N», es allí. Antes de cambiar
 una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la versión y lo pendiente.
