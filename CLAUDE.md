@@ -54,11 +54,11 @@ Petición: un único `doPost` (en `backend/Api.gs`) que enruta por `accion`. Cue
 | `guardar` | `interpretacion`, `frase` | `guardar` | `hoja`, `id`, `datos` |
 | `deshacer` | — | `deshacer` (vía `deshacerTodo_`, fase 28: también la marca de Pagos de un cargo del banco) | `desc` |
 | `transcribir` | `audio`, `mime`, `modelo?`, `vocabulario?` | `transcribir_` | `texto`, `modelo`, `vocabulario`, `ms_vocabulario`, `ms_groq`, `prob_sin_voz` |
-| `registros` | — | `listarRegistros` + `conVeces_` (fase 17) | `recurrentes` (con `veces`: número en los mensuales que no son presupuesto, si no `null`), `movimientos`, `categorias`, `hoy` |
+| `registros` | — | `listarRegistros` + `conVeces_` (fase 17) | `recurrentes` (con `veces`: número en los mensuales que no son presupuesto, si no `null`; `dia`, y desde la fase 33 `excepciones`: `[{ mes, veces, importe, importes }]`), `movimientos`, `categorias`, `hoy` |
 | `editar` | `hoja`, `id`, `cambios` | `editarRegistro` | `desc` |
 | `baja` | `id`, `fecha_fin` | `darDeBaja` | `desc` |
 | `eliminar` | `hoja`, `id` | `eliminarRegistro` (vía `eliminarConAviso_`, fase 22) | `desc`, `aviso` (arrastre que puede haber cambiado, o `null`) |
-| `mes` | `etiqueta?` (sin ella, el mes por defecto) | `mes_` (nuevo, `backend/Mes.gs`) con `libro_` y `conBloqueo_` | `etiqueta`, `mes_inicio`, `por_defecto`, `meses`, `cabecera` (con `desglose`, fase 14, y `ahorro_mes`, fase 16), `categorias` (fase 23: las reglas mensuales que no son presupuesto traen `veces_normales` y `excepcion`, y una con 0 veces ese mes sale con `sin_cargo: true` e importe 0; fase 24: también `importe_normal` e `importe_excepcion`, y el importe de cada vez sale de Cálculo!S), `cuadra`, `ingresos`, `ms` (detalle en «Fase 7», «Fase 12», «Fase 14» y «Fase 23») |
+| `mes` | `etiqueta?` (sin ella, el mes por defecto) | `mes_` (nuevo, `backend/Mes.gs`) con `libro_` y `conBloqueo_` | `etiqueta`, `mes_inicio`, `por_defecto`, `meses`, `cabecera` (con `desglose`, fase 14, y `ahorro_mes`, fase 16), `categorias` (fase 23: las reglas mensuales que no son presupuesto traen `veces_normales` y `excepcion`, y una con 0 veces ese mes sale con `sin_cargo: true` e importe 0; fase 24: también `importe_normal` e `importe_excepcion`, y el importe de cada vez sale de Cálculo!S; fase 33: esos dos, en toda regla, e `importes_excepcion`, el de cada vez si son distintos), `cuadra`, `ingresos`, `ms` (detalle en «Fase 7», «Fase 12», «Fase 14» y «Fase 23») |
 | `categoria` | `nombre`, `descripcion` | `crearCategoria_` (nuevo, `backend/Categorias.gs`) con `libro_`, `conBloqueo_`, `normalizar` y `apuntarDeshacer_` | `nombre`, `desc`, `huecos_libres` (detalle en «Fase 7b») |
 | `renombrar` | `hoja` (`Recurrentes` \| `Movimientos`), `id`, `concepto` | `renombrar_` (nuevo, `backend/Renombrar.gs`) con `libro_`, `conBloqueo_`, `buscarFilaPorId_`, `COL`/`COLM` y `apuntarDeshacer_` | `id`, `concepto`, `desc` (detalle en «Fase 8») |
 | `pagar` | `etiqueta`, `id` (regla R…, «R011#2» para una vez de una regla de varias — fase 17 —, o gasto puntual M…), `pagado` (`true` \| `false`) | `pagar_` (nuevo, `backend/Pagos.gs`) con `libro_`, `conBloqueo_`, `buscarFilaPorId_`, `COL` y `COLM` | `etiqueta`, `id`, `pagado`, `pagado_el` (detalle en «Fase 8» y «Fase 11») |
@@ -72,7 +72,7 @@ Petición: un único `doPost` (en `backend/Api.gs`) que enruta por `accion`. Cue
 | `objetivo` | `nombre`, `importe`, `fecha?` | `objetivo_` (nuevo) con `conBloqueo_` y `fechaSerial_` | `anterior` (o `null`), `objetivo`, `ahorros` |
 | `veces` | `id`, `veces` (entero 1–10), `conservar_deshacer?` (sin su propio Deshacer: lo usa «+ Nuevo gasto») | `veces_` (nuevo, `backend/Veces.gs`) con `libro_`, `conBloqueo_`, `buscarFilaPorId_`, `COL` y `apuntarDeshacer_` | `id`, `veces`, `anterior`, `desc` (detalle en «Fase 17») |
 | `arrastre` | `etiqueta` (el mes que recibe el arrastre) | `arrastre_` (nuevo, `backend/Ingresos.gs`) con `libro_`, `conBloqueo_`, `enMes_`, `siguienteId_`, `escribirFila_` y `mes_` | `etiqueta`, `id` (o `null` si da 0), `desde`, `concepto`, `anterior`, `importe`, `mes` (detalle en «Fase 15») |
-| `guardar_registro` | `hoja` (`Recurrentes` \| `Movimientos`), `id`, `concepto?`, `cambios?: { importe?, categoria?, modo?, desde?, fecha? }` (los de `editar`; `fecha`, fase 22, solo en Movimientos), `veces?` (solo mensuales que no son presupuesto), `excepcion_mes?: { etiqueta, veces?, importe? }` o `{ etiqueta, habitual: true }` (fases 23 y 24: solo ese mes; veces 0–10, importe > 0, `importe: null` = el habitual; no junto a un cambio de precio; `veces_mes`, el nombre de la fase 23, se acepta igual). Fase 24: un cambio de precio con `desde` ≤ el inicio de la regla se guarda como corrección | `guardarRegistro_` (nuevo, `backend/Guardar.gs`): `editarRegistro` (v1), `cambiarFecha_`, `renombrar_`, `veces_` y `aplicarExcepcionMes_` (`backend/Excepciones.gs`), con un solo `apuntarDeshacer_` al final | `id`, `id_nuevo` (la regla nueva tras un cambio de precio, o `null`), `desc`, `mes_anterior` y `mes_nuevo` (por periodo; `null` en Recurrentes), `aviso` (detalle en «Fase 18», «Fase 22», «Fase 23» y «Fase 24») |
+| `guardar_registro` | `hoja` (`Recurrentes` \| `Movimientos`), `id`, `concepto?`, `cambios?: { importe?, categoria?, modo?, desde?, fecha? }` (los de `editar`; `fecha`, fase 22, solo en Movimientos), `veces?` (solo mensuales que no son presupuesto), `excepcion_mes?: { etiqueta, veces?, importe? \| importes? }` o `{ etiqueta, habitual: true }` (fases 23, 24 y 33: solo ese mes; veces 0–10, solo en mensuales que no son presupuesto; importe > 0, en cualquier regla, `null` = el habitual; `importes`, uno por vez, si son distintos; con un cambio de precio solo cabe `habitual`; `veces_mes`, el nombre de la fase 23, se acepta igual). Fase 24: un cambio de precio con `desde` ≤ el inicio de la regla se guarda como corrección | `guardarRegistro_` (nuevo, `backend/Guardar.gs`): `editarRegistro` (v1), `cambiarFecha_`, `renombrar_`, `veces_` y `aplicarExcepcionMes_` (`backend/Excepciones.gs`), con un solo `apuntarDeshacer_` al final | `id`, `id_nuevo` (la regla nueva tras un cambio de precio, o `null`), `desc`, `mes_anterior` y `mes_nuevo` (por periodo; `null` en Recurrentes), `aviso` (detalle en «Fase 18», «Fase 22», «Fase 23» y «Fase 24») |
 | `editar_ingreso` | `id`, `concepto?`, `importe?`, `fecha?`, `mes?` (no en nómina; el tipo y los arrastres no se editan) | `editarIngreso_` (nuevo, `backend/Ingresos.gs`) con `conBloqueo_`, `buscarFilaPorId_`, `fechaSerial_`, `aJSON_` y `apuntarDeshacer_` | `id`, `desc`, `aviso` (arrastre que puede haber cambiado, o `null`) |
 | `editar_ahorro` | `id`, `de?` (fase 21), `concepto?`, `importe?`, `fecha?`, `quien?` (en el saldo inicial, solo concepto e importe; el tipo no se edita) | `editarAhorro_` (nuevo, `backend/Ahorros.gs`) con `conBloqueo_`, `buscarFilaPorId_`, `fechaSerial_`, `aJSON_` y `apuntarDeshacer_` | `id`, `desc`, `meses` (los que cambian), `ahorros` |
 | `banco` | — | `bandeja_` (nuevo, `backend/Bandeja.gs`, fase 28) con `libro_` | `conectado` (`false` y nada más si esta persona no tiene banco), `hasta`, `ultima`, `error`, `categorias`, `hoy`, `pendientes` (`id`, `fecha`, `texto`, `importe`, `concepto`, `categoria`, `por_ia`, `propuesta`: `{ que: fijo \| apuntado \| ignorar, clave, enlace, concepto, importe }` o `null`), `resueltos` (los 10 últimos que resolvió la app; `con`) |
@@ -122,6 +122,7 @@ styles.css              estilos; colores como variables CSS para tema claro y os
 tema.js                 elige el tema antes de pintar (aparte por la CSP)
 depositos.js            depósitos de «Inicio» (fases 29 y 30): icono y tono, orden (`gastos_orden_depositos`) y movimiento, en dos grupos; se carga antes que app.js
 calendario.js           «Mes» (fase 30): el calendario; usa la caché y las líneas de app.js
+editor.js               la ficha de editar (fase 33): un gasto, un recurrente, un ingreso o un ahorro; la abre `abrirEditor` (app.js)
 app.js                  lógica del cliente (tema, vistas, detección de silencio, llamadas a la API)
 config.js               URL del endpoint de Apps Script (no secreta)
 manifest.webmanifest    para instalarla como app (display: standalone)
@@ -136,14 +137,14 @@ backend/Renombrar.gs    acción renombrar (fase 8.1): cambia el concepto de un g
 backend/Pagos.gs        acción pagar (fases 8.2 y 11.1): marca cargos fijos y gastos puntuales en la pestaña Pagos; se copia a mano
 backend/Ingresos.gs     acciones ingresos, ingreso y borrar_ingreso (fase 9.1), arrastre (fase 15) y editar_ingreso (fase 18); se copia a mano
 backend/Latencia.gs     medirLatencia() (fase B.1): cronometra libro_, leerContexto_ e interpretar; se copia a mano
-backend/Migraciones.gs  cambios en la hoja de cada fase (aplicarFase13 a aplicarFase17, aplicarFase19, aplicarFase23, aplicarFase24 y aplicarFase28), se ejecutan una vez desde el editor; se copia a mano
+backend/Migraciones.gs  cambios en la hoja de cada fase (aplicarFase13 a aplicarFase17, aplicarFase19, aplicarFase23, aplicarFase24, aplicarFase28 y aplicarFase33), se ejecutan una vez desde el editor; se copia a mano
 backend/Veces.gs        acción veces y veces en registros (fase 17): recurrentes de varias veces al mes; se copia a mano
 backend/Ahorros.gs      acciones ahorros, ahorro, borrar_ahorro y objetivo (fase 16), editar_ahorro (fase 18) y lo programado (fase 19); se copia a mano
 backend/Guardar.gs      acción guardar_registro (fase 18.2): un solo «Guardar cambios» con Deshacer compuesto, y la fecha de un puntual y eliminar con aviso (fase 22); se copia a mano
 backend/Previstos.gs    acción previsto (fase 14): comisiones previstas de un mes (Meses D); se copia a mano
 backend/Usuarios.gs     fase 20: la persona de cada petición, plantilla, altas y bajas, migraciones en todas las hojas; se copia a mano
 backend/Conjunta.gs     fase 21: ahorro conjunto entre dos personas (la cuenta, sus reglas, altas y bajas); se copia a mano
-backend/Excepciones.gs  fases 23 y 24: las veces y el importe de un recurrente solo en un mes (pestaña Excepciones, Pagos, cambio de precio, huérfanas); se copia a mano
+backend/Excepciones.gs  fases 23, 24 y 33: las veces y el importe (o el de cada vez) de un recurrente solo en un mes (pestaña Excepciones, Pagos, cambio de precio, huérfanas); se copia a mano
 backend/Banco.gs        fase 27: conexión con el banco (solo lectura) y emparejado con la hoja; se copia a mano
 backend/Bandeja.gs      fase 28: «Por revisar», los gastos que llegan del banco (pestaña Banco, dos lecturas al día); se copia a mano
 banco.html, banco.js    fase 27: a donde vuelve el banco tras dar permiso; solo enseña el código para copiarlo
@@ -165,6 +166,8 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
   cierra, Deshacer y recarga). No se abre nada dentro de una lista. Con un panel abierto, la página de detrás no se mueve
   (`sujetarFondo`) y, con el teclado de iOS, el panel cabe encima de él (`ajustarAlTeclado`) y lo desliza el código, no el navegador. Detrás del teclado y de su
   burbuja, que son transparentes, va siempre el color de fondo.
+- **La ficha (fase 33, `editor.js`):** la cifra, grande; una línea por dato; dar de baja y eliminar, recogidos; y lo demás aparece cuando hace
+  falta (a qué meses afecta, al cambiar el importe). El botón dice qué va a guardar. «Solo este mes», por defecto.
 - **Diseño «agua y cristal» (fase 25).** Lo que flota es de cristal (panel de cifras, primera tarjeta, barra y avisos) y lo que
   se pulsa tiene relieve. El agua de la cabecera es un dato (`nivelar()` en `app.js`): en «Inicio», restante / ingreso (en negativo,
   sin agua); en «Ahorro», el progreso del objetivo (sin objetivo, un nivel fijo).
@@ -188,7 +191,7 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
   deshace la última acción). Se oculta a los 8 s (`MS_NOTIFICACION`) o al deslizarla hacia abajo (fase 18.1).
 
 ## Estado actual
-Versión 2.26 (fase 32, la app se actualiza sola), hecha. La 2.22 (fase 28, «Por revisar») sigue en pruebas.
+Versión 2.27 (fase 33, la ficha de editar), en pruebas: falta `aplicarFase33` y los `.gs` nuevos en Apps Script. La 2.22 (fase 28, «Por revisar») sigue en pruebas.
 Falta la fase 28 con el banco real, y medir cuánto tarda en salir una compra (fase 27).
 Las decisiones y las pruebas de cada fase están en `docs/HISTORIAL.md`: cuando aquí pone «Fase N», es allí. Antes de cambiar
 una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la versión y lo pendiente.
@@ -196,7 +199,7 @@ una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la ver
 ## Forma de trabajar
 - Antes de escribir código, presentar un plan breve y esperar confirmación.
 - Commits pequeños con mensajes en español que digan qué y por qué.
-- Cada cambio en `app.js`, `calendario.js`, `depositos.js`, `config.js`, `tema.js` o `styles.css` sube su `?v=` en `index.html` (evita la caché de iOS). Todos con el
+- Cada cambio en `app.js`, `editor.js`, `calendario.js`, `depositos.js`, `config.js`, `tema.js` o `styles.css` sube su `?v=` en `index.html` (evita la caché de iOS). Todos con el
   mismo número: es la versión que la app enseña en Ajustes y la que compara para actualizarse sola (`buscarVersion`, fase 32).
 - Al terminar una tarea, explicar qué se ha hecho y cómo probarlo.
 - Si el cambio toca la interfaz (GitHub Pages sirve `main`), abrir y fusionar el PR **antes** de pasar las pruebas
