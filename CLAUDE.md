@@ -199,7 +199,7 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
   deshace la última acción). Se oculta a los 8 s (`MS_NOTIFICACION`) o al deslizarla hacia abajo (fase 18.1).
 
 ## Estado actual
-Versión 2.29 (fases 34 y 35, Registros y velocidad), en pruebas: faltan los `.gs` nuevos en Apps Script (sin migración). La 2.22 (fase 28, «Por revisar») sigue en pruebas.
+Versión 2.29 (fases 34 y 35, Registros y velocidad), hecha. La 2.22 (fase 28, «Por revisar») sigue en pruebas.
 Falta la fase 28 con el banco real, y medir cuánto tarda en salir una compra (fase 27).
 Las decisiones y las pruebas de cada fase están en `docs/HISTORIAL.md`: cuando aquí pone «Fase N», es allí. Antes de cambiar
 una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la versión y lo pendiente.
