@@ -1528,7 +1528,41 @@ function prepararPanel(panel, agarre, alCerrar) {
   panel.addEventListener('click', (e) => { if (e.target === panel) panel.close(); });
   // El aviso llega un poco después: si entre medias se abrió otra cosa, no es para ella.
   panel.addEventListener('close', () => { if (!panel.open) alCerrar(); });
+  sujetarFondo(panel);
 }
+
+// Con un panel abierto, la página de detrás no se mueve. En iOS no basta el CSS: con el teclado fuera, lo que el panel no puede
+// deslizar se lo lleva la página. Aquí se corta todo gesto que no vaya a deslizar el propio panel.
+function sujetarFondo(panel) {
+  let y = 0;
+  panel.addEventListener('touchstart', (e) => { y = e.touches[0].clientY; }, { passive: true });
+  panel.addEventListener('touchmove', (e) => {
+    if (!e.cancelable) return;   // ya se está deslizando el panel
+    const dedo = e.touches[0].clientY;
+    const fuera = y < panel.getBoundingClientRect().top;
+    const queda = dedo < y ? panel.scrollHeight - panel.clientHeight - panel.scrollTop : panel.scrollTop;
+    if (fuera || queda < 1) e.preventDefault();
+  }, { passive: false });
+}
+
+// El teclado de iOS se pone encima de la página sin encogerla. El panel se ajusta a lo que queda a la vista, para poder llegar a
+// todos sus campos y a «Guardar» deslizando solo el panel.
+const MIN_TECLADO_PX = 120;
+
+function ajustarAlTeclado() {
+  const v = window.visualViewport;
+  const raiz = document.documentElement;
+  const hay = v.scale === 1 && raiz.clientHeight - v.height > MIN_TECLADO_PX;
+  const antes = raiz.classList.contains('con-teclado');
+  raiz.classList.toggle('con-teclado', hay);
+  if (!hay) return;
+  raiz.style.setProperty('--visto-arriba', v.offsetTop + 'px');
+  raiz.style.setProperty('--visto-alto', v.height + 'px');
+  const campo = document.activeElement;
+  if (!antes && campo.closest('.panel')) campo.scrollIntoView({ block: 'nearest' });   // al encoger, pudo quedar fuera
+}
+
+if (window.visualViewport) ['resize', 'scroll'].forEach((t) => window.visualViewport.addEventListener(t, ajustarAlTeclado));
 
 /* ---------- Editar, en el panel (fases 22 y 31) ---------- */
 

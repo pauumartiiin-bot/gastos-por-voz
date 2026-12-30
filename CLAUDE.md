@@ -162,7 +162,8 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
   ocupan sitio (moverían la página). Las listas de gastos van en el panel `#panel`
   (`abrirListaPanel`).
 - **Todo editor, en el panel (fase 31):** se abre con `abrirEditor` y sus botones llaman al servidor con `ejecutarEditor` (avisa dentro,
-  cierra, Deshacer y recarga). No se abre nada dentro de una lista.
+  cierra, Deshacer y recarga). No se abre nada dentro de una lista. Con un panel abierto, la página de detrás no se mueve
+  (`sujetarFondo`) y, con el teclado de iOS, el panel cabe encima de él (`ajustarAlTeclado`).
 - **Diseño «agua y cristal» (fase 25).** Lo que flota es de cristal (panel de cifras, primera tarjeta, barra y avisos) y lo que
   se pulsa tiene relieve. El agua de la cabecera es un dato (`nivelar()` en `app.js`): en «Inicio», restante / ingreso (en negativo,
   sin agua); en «Ahorro», el progreso del objetivo (sin objetivo, un nivel fijo).
@@ -186,7 +187,7 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
   deshace la última acción). Se oculta a los 8 s (`MS_NOTIFICACION`) o al deslizarla hacia abajo (fase 18.1).
 
 ## Estado actual
-Versión 2.25 (fase 31, un solo panel para editar), en pruebas en el iPhone. La 2.22 (fase 28, «Por revisar») sigue en pruebas.
+Versión 2.25.1 (fase 31, un solo panel para editar), hecha; falta confirmar en el iPhone el arreglo del teclado. La 2.22 (fase 28, «Por revisar») sigue en pruebas.
 Falta la fase 28 con el banco real, y medir cuánto tarda en salir una compra (fase 27).
 Las decisiones y las pruebas de cada fase están en `docs/HISTORIAL.md`: cuando aquí pone «Fase N», es allí. Antes de cambiar
 una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la versión y lo pendiente.
