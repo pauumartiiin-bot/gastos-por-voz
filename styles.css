@@ -508,12 +508,8 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .registro-meta .chip { font-size: 12px; padding: 3px 9px; }
 
 .editor { display: flex; flex-direction: column; gap: 14px; padding: 4px 16px 16px; border-top: 1px solid var(--borde); padding-top: 16px; }
-.editor fieldset { margin: 0; padding: 0; border: none; display: flex; flex-direction: column; gap: 10px; }
 .editor > button { flex: none; }   /* en columna, flex: 1 los aplastaría */
 .editor .separador { width: 100%; margin: 2px 0; border: none; border-top: 1px solid var(--borde); }
-.editor legend { padding: 0; margin-bottom: 8px; font-size: 14px; font-weight: 600; color: var(--secundario); }
-.opcion { display: flex; align-items: center; gap: 10px; font-size: 15px; }
-.opcion small { color: var(--secundario); }
 
 .btn-peligro { flex: 1; height: 46px; border-radius: 14px; font-size: 15px; font-weight: 600; background: transparent; color: var(--error); border: 1px solid var(--error); }
 /* Segundo toque pendiente: el botón pide confirmación */
@@ -655,8 +651,6 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .presupuesto.pasado .presupuesto-texto { color: var(--acento-tinta); font-weight: 600; }
 
 /* Solo de este mes (fases 23 y 24), en el editor */
-.solo-mes { display: flex; flex-direction: column; gap: 12px; }
-.editor-titulo { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; color: var(--secundario); }
 
 /* ---------- Ahorro (fase 16) ---------- */
 
@@ -692,11 +686,7 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .ahorro-objetivo .reparto-cambiar { align-self: flex-start; }
 
 /* ---------- Veces al mes (fase 17) ---------- */
-.ayuda-veces { margin-top: -6px; font-size: 12px; color: var(--secundario); }
 
-/* Fase 18.3: un dato que no se edita en ese registro, como texto. */
-.campo-fijo { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
-.campo-fijo-etiqueta { font-size: 13px; font-weight: 600; color: var(--secundario); }
 
 /* Móviles estrechos */
 @media (max-width: 374px) {
@@ -905,7 +895,7 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
   max-height: calc(var(--visto-alto) - env(safe-area-inset-top) - 8px + 100vh);
   border-bottom: 100vh solid var(--fondo);
   padding-bottom: 16px;
-  scroll-padding: 12px;
+  scroll-padding-top: 12px;
 }
 /* Lo mismo al escribir en la página, sin panel */
 .con-teclado body::after {
@@ -929,7 +919,6 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .panel-agarre p { margin: 1px 0 0; font-size: 13px; color: var(--secundario); }
 #panel-cuerpo { display: flex; flex-direction: column; gap: 14px; }
 .panel .editor { padding: 0; border: 0; }
-.panel-pagado { min-height: 48px; padding: 0 16px; border-radius: 16px; border: 1px solid var(--borde); background: var(--superficie); font-weight: 600; }
 .panel .estado:empty { display: none; }
 .editor-mensaje { text-align: left; }
 .panel-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
@@ -1061,3 +1050,84 @@ body { overflow-x: clip; }   /* al mover, los frascos salen de su fila */
   .dia-calendario { padding: 5px 4px 4px; }
   .dia-importe { font-size: 12px; letter-spacing: -0.06em; }
 }
+
+/* ---------- La ficha de editar (fase 33) ---------- */
+
+.panel-nombre { display: none; }
+.con-ficha .panel-textos { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* el título, para el lector de pantalla */
+.con-ficha .panel-nombre { display: flex; align-items: center; gap: 12px; }
+.panel-nombre label { flex: 1; min-width: 0; }
+.panel-nombre small { display: block; font-size: 13px; color: var(--secundario); }
+.emblema { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 16px; background: var(--tono); color: #2A2440; }
+.emblema svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+[data-tema="oscuro"] .emblema { background: color-mix(in oklab, var(--tono) 45%, var(--solido)); color: var(--texto); }
+.ficha-nombre { display: flex; align-items: center; gap: 4px; }
+.ficha-nombre input { max-width: calc(100% - 20px); padding: 2px 0; border: 0; border-bottom: 1.5px solid transparent; background: none; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; outline: none; text-overflow: ellipsis; }
+.ficha-nombre input:focus { border-bottom-color: var(--primario); }
+.ficha-nombre svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--secundario); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.ficha { gap: 16px; }
+.ficha-cuanto, .ficha-ambito { display: flex; flex-direction: column; gap: 14px; }
+.ficha-ambito { animation: aparece 0.24s ease-out; }
+@keyframes aparece { from { opacity: 0; transform: translateY(-6px); } }
+
+/* La cifra es lo que se viene a cambiar */
+.cifra { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.numero { display: flex; align-items: baseline; justify-content: center; gap: 6px; }
+.cifra input { max-width: 6.2ch; padding: 0; border: 0; background: none; text-align: right; font-size: 54px; font-weight: 800; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; outline: none; caret-color: var(--primario); }
+.cifra .numero span { font-size: 30px; font-weight: 800; }
+.cifra .numero:focus-within { box-shadow: 0 3px 0 -0.5px var(--primario); }
+.cifra-total { text-align: center; font-size: 54px; line-height: 1.3; font-weight: 800; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.bajo-cifra { margin: -10px 0 0; text-align: center; font-size: 14px; color: var(--secundario); }
+.bajo-cifra:empty, .ficha-nota:empty { display: none; }
+.redondo { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--borde); background: var(--solido); color: var(--primario-tinta); font-size: 26px; font-weight: 600; line-height: 1; box-shadow: 0 3px 0 var(--borde); }
+.redondo:active { transform: translateY(2px); box-shadow: none; }
+.redondo:disabled { opacity: 0.35; }
+
+.segmentos { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: 18px; background: var(--primario-suave); }
+.segmentos button { min-height: 46px; padding: 4px 6px; border: 0; border-radius: 14px; background: none; color: var(--primario-tinta); font-size: 14px; font-weight: 600; line-height: 1.2; }
+.segmentos button[aria-pressed="true"] { background: var(--solido); color: var(--texto); font-weight: 800; box-shadow: 0 3px 10px -4px rgba(40, 20, 90, 0.4); }
+
+.lista-filas { padding: 0 16px; border-radius: 22px; border: 1px solid var(--filo); background: var(--solido); box-shadow: var(--sombra-tarjeta); }
+.fila-dato { min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 16px; }
+.fila-dato + .fila-dato { border-top: 1px solid var(--borde); }
+.fila-dato > span:first-child { flex: none; color: var(--secundario); }
+.fila-dato > span + span { font-weight: 600; text-align: right; }
+.fila-dato select, .fila-dato input[type="date"] { min-width: 0; min-height: 44px; padding: 8px 0; border: 0; background: none; text-align: right; text-align-last: right; font-weight: 600; }
+.fila-dato select option { background: var(--solido); color: var(--texto); text-align: left; }
+.fila-dato input[type="checkbox"] { width: 26px; height: 26px; accent-color: var(--primario); }
+.fila-dato.elegida > span:first-child { font-weight: 800; color: var(--texto); }
+.paso { display: flex; align-items: center; gap: 10px; }
+.paso .redondo { width: 44px; height: 44px; border: 0; background: var(--primario-suave); box-shadow: none; font-size: 22px; }
+.paso strong { min-width: 1.6ch; text-align: center; font-size: 19px; font-variant-numeric: tabular-nums; }
+.paso .numero { gap: 3px; font-size: 19px; font-weight: 800; }
+.paso .numero input { width: 60px; padding: 9px 0; border: 0; border-bottom: 2px solid transparent; background: none; text-align: right; font-size: 19px; font-weight: 800; outline: none; }
+.paso .numero input:focus { border-bottom-color: var(--primario); }
+
+.barras-meses { height: 128px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: 8px; }
+.barras-meses div { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 13px; color: var(--secundario); }
+.barras-meses i { width: 100%; height: var(--alto); border-radius: 12px; background: var(--borde); }
+.barras-meses b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.barras-meses .cambia i { background: var(--degradado); }
+.barras-meses .cambia, .barras-meses .cambia b { color: var(--texto); font-weight: 800; }
+.barras-meses .este span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.ficha-frase, .ficha-nota { margin: 0; text-align: center; font-size: 14px; line-height: 1.45; color: var(--secundario); }
+.ficha-frase b { color: var(--texto); }
+
+.ficha-excepcion { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 16px; background: var(--acento-suave); color: var(--acento-tinta); font-size: 14px; line-height: 1.35; }
+.ficha-excepcion span { flex: 1; }
+.ficha-excepcion button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--solido); color: var(--acento-tinta); font-size: 14px; font-weight: 800; }
+.mas-opciones > summary { min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 7px; list-style: none; cursor: pointer; font-size: 15px; font-weight: 600; color: var(--secundario); }
+.mas-opciones > summary::-webkit-details-marker { display: none; }
+.mas-opciones > summary::after { content: ""; width: 7px; height: 7px; margin-top: -4px; border-right: 2px solid; border-bottom: 2px solid; transform: rotate(45deg); }
+.mas-opciones[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.mas-opciones > div { display: flex; flex-direction: column; gap: 12px; padding: 4px 0; }
+.mas-opciones .btn-peligro { flex: 1 0 46px; }
+
+/* Guardar, siempre a la vista: pegado al fondo de lo que se ve del panel */
+.ficha-pie { position: sticky; bottom: 0; z-index: 1; margin: 0 -20px; padding: 12px 20px 8px; background: linear-gradient(transparent, var(--fondo) 30%); box-shadow: 0 48px 0 var(--fondo); }
+.ficha + .editor-mensaje { position: relative; z-index: 2; }   /* por encima de lo que tapa el pie */
+.con-ficha { scroll-padding-bottom: 88px; }   /* un campo no se queda debajo del botón */
+.ficha-pie .btn-primario { width: 100%; }
+.ficha-pie .btn-primario:disabled { opacity: 1; background: var(--primario-suave); color: var(--secundario); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .ficha-ambito { animation: none; } }

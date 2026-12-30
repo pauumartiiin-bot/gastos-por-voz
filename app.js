@@ -1312,23 +1312,23 @@ function dentroDeposito(k, datos) {
   };
   const suma = sumaImportes;
   const presupuestos = k.reglas.filter((g) => g.tipo === 'presupuesto');
-  if (presupuestos.length) grupo('Presupuesto del mes', presupuestos.map((g) => lineaGasto(g, '', () => editorReglaMes(g, datos), datos, false)));
+  if (presupuestos.length) grupo('Presupuesto del mes', presupuestos.map((g) => lineaGasto(g, textoNotaMes(g), () => editorReglaMes(g, datos), datos, false)));
 
   // Fase 17: una regla de varias veces trae una línea por vez, con su casilla; todas abren el editor de la regla.
   const fijos = k.reglas.filter((g) => g.tipo !== 'presupuesto');
   if (fijos.length) grupo('Cargos fijos', fijos.map((g) => lineaGasto(g,
     [g.fecha_cargo ? fechaCorta(g.fecha_cargo) : (g.vez ? '' : 'cada semana'), textoVez(g), textoNotaMes(g)].filter((x) => x).join(' · '),
-    () => editorReglaMes(g, datos), datos)), fijos.length > 1 ? suma(fijos) : null);
+    (pagado) => editorReglaMes(g, datos, pagado), datos)), fijos.length > 1 ? suma(fijos) : null);
 
   const porDia = new Map();
   k.movimientos.slice().reverse().forEach((m) => porDia.set(m.fecha, [...(porDia.get(m.fecha) || []), m]));
-  porDia.forEach((ms, fecha) => grupo(nombreDia(fecha), ms.map((m) => lineaGasto(m, '', () => editorMovimientoMes(m, k.nombre), datos)),
+  porDia.forEach((ms, fecha) => grupo(nombreDia(fecha), ms.map((m) => lineaGasto(m, '', (pagado) => editorMovimientoMes(m, k.nombre, pagado), datos)),
     ms.length > 1 ? suma(ms) : null));
   return dentro;
 }
 
-function editorMovimientoMes(m, categoria) {
-  return editorRegistro({ id: m.id, concepto: m.concepto, importe: m.importe, categoria, fecha: m.fecha }, 'Movimientos');
+function editorMovimientoMes(m, categoria, pagado) {
+  return editorRegistro({ id: m.id, concepto: m.concepto, importe: m.importe, categoria, fecha: m.fecha }, 'Movimientos', {}, pagado);
 }
 
 // "2026-12-26" → «Hoy», «Ayer» o «Sábado 26 dic».
@@ -1478,6 +1478,8 @@ function abrirPanel(titulo, sub, contenido, volver = null) {
   $('panel-sub').textContent = sub;
   $('panel-cuerpo').replaceChildren(contenido);
   const p = $('panel');
+  p.classList.remove('con-ficha');   // la ficha pone su propia cabecera (editor.js)
+  $('panel-nombre').replaceChildren();
   if (!p.open) p.showModal();
   p.scrollTop = 0;
   $('panel-titulo').focus({ preventScroll: true });   // el foco, en el título: en un campo abriría el teclado
@@ -1514,7 +1516,7 @@ function prepararPanel(panel, agarre, alCerrar) {
     panel.style.removeProperty('--bajada');
   };
   agarre.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button')) return;
+    if (e.target.closest('button, input')) return;
     inicio = e.clientY;
     panel.classList.add('arrastrando');
     agarre.setPointerCapture(e.pointerId);
@@ -1613,8 +1615,8 @@ let mensajeEditor = null;         // el <p> de los avisos del editor abierto; nu
 let repintarMesPendiente = null;  // el origen del último pintado que se saltó mientras se movían los depósitos
 
 // crearEditor se llama con los datos de «Registros» ya cargados (categorías, «hoy» del servidor, reglas), salvo que diga que no los
-// necesita. antes: lo que va encima del editor. volver: a dónde lleva la flecha.
-async function abrirEditor({ titulo, sub, crearEditor, antes = [], volver = null, conRegistros = true }) {
+// necesita. volver: a dónde lleva la flecha.
+async function abrirEditor({ titulo, sub, crearEditor, volver = null, conRegistros = true }) {
   const mensaje = crear('p', 'estado editor-mensaje');
   mensaje.setAttribute('role', 'status');
   mensajeEditor = mensaje;
@@ -1628,7 +1630,7 @@ async function abrirEditor({ titulo, sub, crearEditor, antes = [], volver = null
     }
     if (mensajeEditor !== mensaje) return;   // se cerró mientras cargaba
   }
-  $('panel-cuerpo').replaceChildren(...antes, crearEditor(), mensaje);
+  $('panel-cuerpo').replaceChildren(crearEditor(), mensaje);
 }
 
 function avisarEditor(texto, esError = false) {
@@ -1661,8 +1663,7 @@ function abrirEditorMes(g, crearEditor, datos, pagable) {
   abrirEditor({
     titulo: g.concepto,
     sub: g.fecha ? nombreDia(g.fecha) : g.tipo === 'presupuesto' ? 'Presupuesto de cada mes' : 'Cargo fijo' + (g.vez ? ' · ' + textoVez(g) : ''),
-    antes: pagable ? [casillaPagado(g, datos)] : [],
-    crearEditor,
+    crearEditor: () => crearEditor(pagable ? casillaPagado(g, datos) : null),
     volver: lista && (() => {
       mensajeEditor = null;
       abrirListaPanel(lista);
@@ -1672,13 +1673,13 @@ function abrirEditorMes(g, crearEditor, datos, pagable) {
 
 // Marcar o desmarcar como pagado, al momento y sin «Guardar cambios».
 function casillaPagado(g, datos) {
-  const etiqueta = crear('label', 'ajuste panel-pagado', 'Pagado');
+  const etiqueta = crear('label', 'fila-dato panel-pagado');
   const casilla = entrada('checkbox', '');
   casilla.checked = g.pagado;
   casilla.disabled = !!g.guardando;
   casilla.dataset.pago = g.id;
   casilla.addEventListener('change', () => marcarPago(datos, g, casilla.checked));
-  etiqueta.append(casilla);
+  etiqueta.append(crear('span', null, 'Pagado'), casilla);
   return etiqueta;
 }
 
@@ -1696,23 +1697,31 @@ function repintarLoPendiente() {
   pintarMes(origen);
 }
 
-// La regla con sus datos de siempre (importe de cada vez, veces, categoría), los de «Mis registros». Fase 24: en «Mes», un
-// cambio de importe es «Desde <mes> en adelante» (un cambio de precio desde el cargo de la regla en el mes visto; las
-// semanales, desde el día 1) o «Estaba mal desde el principio» (la corrección), sin casilla de fecha. Una regla que ya
-// terminó no está en esa lista: no se edita aquí.
-function editorReglaMes(g, datos) {
+// La regla con sus datos de siempre (los de «Registros») y lo que pasa en el mes que se ve. Una regla que ya terminó no está en esa
+// lista: no se edita aquí.
+function editorReglaMes(g, datos, pagado) {
   const id = g.base || g.id;
-  const regla = registros.recurrentes.filter((x) => x.id === id)[0];
+  const regla = registros.recurrentes.find((x) => x.id === id);
   if (!regla) {
     const aviso = crear('div', 'editor');
-    aviso.append(crear('p', 'aviso', 'Esta regla ya terminó: solo se editan aquí las que siguen activas. Para cambiarla, ' +
+    aviso.append(...(pagado ? [listaFilas([pagado])] : []), crear('p', 'aviso', 'Esta regla ya terminó: solo se editan aquí las que siguen activas. Para cambiarla, ' +
       'búscala en la pestaña Recurrentes de la hoja.'));
     return aviso;
   }
-  // Fases 23 y 24: en los mensuales que no son presupuesto (traen veces_normales), las veces y el importe solo de este mes.
-  const soloMes = g.veces_normales != null ? { etiqueta: datos.etiqueta, linea: g } : null;
-  const desdeMes = { etiqueta: datos.etiqueta, fecha: g.fecha_cargo || datos.mes_inicio };
-  return editorRegistro(regla, 'Recurrentes', { desdeMes, soloMes });
+  const categoria = datos.categorias.find((k) => k.reglas.some((x) => (x.base || x.id) === id));
+  const gastado = g.tipo === 'presupuesto' && categoria.reglas.filter((x) => x.tipo === 'presupuesto').length === 1 ? categoria.puntuales : null;
+  return editorRegistro(regla, 'Recurrentes', { etiqueta: datos.etiqueta, fecha: g.fecha_cargo || datos.mes_inicio, linea: g, gastado }, pagado);
+}
+
+// En «Registros» no se está viendo un mes: «solo este mes» es el de hoy, si se cobra. Los semanales, desde su día 1.
+function dondeHoy(r) {
+  const hoy = registros.hoy;
+  const mes = (registros.meses || []).find((m) => m.inicio.slice(0, 7) === hoy.slice(0, 7));
+  if (!mes || r.inicio > hoy.slice(0, 7) + '-31') return { libre: true };
+  if (r.frecuencia === 'semanal') return { etiqueta: mes.etiqueta, fecha: mes.inicio, libre: true };
+  if (!tieneCargo(r, Number(hoy.slice(0, 4)) * 12 + Number(hoy.slice(5, 7)) - 1)) return { libre: true };
+  const dia = Math.min(r.dia || Number(r.inicio.slice(8)), new Date(Number(hoy.slice(0, 4)), Number(hoy.slice(5, 7)), 0).getDate());
+  return { etiqueta: mes.etiqueta, fecha: hoy.slice(0, 8) + String(dia).padStart(2, '0'), libre: true };
 }
 
 // "2026-11-12" + 3 → "2026-11-15" (días de calendario, sin zona horaria).
@@ -1733,8 +1742,11 @@ function lineaMes(concepto, cuando, importe) {
 // «,00» en los importes redondos).
 function textoNotaMes(g) {
   if (g.sin_cargo) return 'este mes no · normalmente ' + g.veces_normales;   // excepción de 0 veces (fase 23)
+  if (g.importes_excepcion) {   // cada vez, un importe (fase 33): cada línea ya lleva el suyo
+    return g.vez > 1 ? '' : 'este mes, cada vez distinta · normalmente ' + (g.veces_normales > 1 ? g.veces_normales + ' × ' : '') + eurosCortos(g.importe_normal);
+  }
   if ((g.excepcion == null && g.importe_excepcion == null) || (g.vez && g.vez > 1)) return '';
-  const corto = (n) => (Number.isInteger(n) ? n + ' €' : euros(n));
+  const corto = eurosCortos;   // editor.js
   if (g.importe_excepcion == null) return textoVecesMes(g.excepcion) + ' este mes · normalmente ' + g.veces_normales;
   if (g.excepcion == null) return corto(g.importe_excepcion) + ' este mes · normalmente ' + corto(g.importe_normal);
   return g.excepcion + ' × ' + corto(g.importe_excepcion) + ' este mes · normalmente ' + g.veces_normales + ' × ' + corto(g.importe_normal);
@@ -2045,65 +2057,6 @@ function editorAjeno(m) {
   return editor;
 }
 
-/*
- * Fase 18.3: editar un movimiento de ahorro (editar_ahorro). Concepto, importe, fecha y quién; del saldo inicial, solo
- * el concepto y el importe. El tipo nunca. Un solo Deshacer para todo.
- */
-function editorAhorro(m) {
-  const editor = crear('div', 'editor');
-  const esInicial = m.tipo === 'inicial';
-  const concepto = entrada('text', m.concepto);
-  concepto.maxLength = 60;
-  concepto.autocapitalize = 'sentences';
-  const importe = entrada('text', String(m.importe).replace('.', ','));
-  importe.inputMode = 'decimal';
-  editor.append(campo('Concepto', concepto), campo('Importe (€)', importe));
-  let dia = null;
-  let quien = null;
-  if (esInicial) {
-    editor.append(campoFijo('Fecha', fecha(m.fecha) + ' · no se cambia (no cuenta en ningún mes)'));
-  } else {
-    dia = entrada('date', m.fecha);
-    if (datosAhorro) dia.max = unAnoDespues(datosAhorro.hoy);
-    if (datosAhorro && datosAhorro.conjunta) {
-      // Fase 21: en la cuenta conjunta cada uno apunta lo suyo; «quién» no se cambia.
-      editor.append(campo('Fecha', dia), crear('p', 'aviso', 'Si cambias la fecha, cambia el mes al que resta.'));
-    } else {
-      quien = document.createElement('select');
-      [['yo', 'Yo'], ['pareja', 'Pareja']].forEach(([v, t]) => {
-        const o = crear('option', null, t);
-        o.value = v;
-        o.selected = v === m.quien;
-        quien.append(o);
-      });
-      editor.append(campo('Fecha', dia), campo('Quién', quien),
-        crear('p', 'aviso', 'Si cambias la fecha o quién, cambia el mes al que resta: solo lo tuyo cuenta en tu mes.'));
-    }
-  }
-  editor.append(campoFijo('Tipo', (NOMBRES_AHORRO[m.tipo] || m.tipo) + ' · no se cambia'));
-
-  const guardar = crear('button', 'btn-primario', 'Guardar cambios');
-  guardar.type = 'button';
-  guardar.addEventListener('click', () => ejecutarEditor(guardar, 'Guardando…', async () => {
-    const params = m.de ? { id: m.id, de: m.de } : { id: m.id };   // fase 21: de quién es (los IDs se repiten)
-    const c = concepto.value.replace(/\s+/g, ' ').trim();
-    if (!c) throw new Error('Escribe el concepto.');
-    if (c !== m.concepto) params.concepto = c;
-    const n = Math.round(Number(importe.value.replace(',', '.')) * 100) / 100;
-    if (!(n > 0)) throw new Error('Escribe un importe válido.');
-    if (n !== m.importe) params.importe = n;
-    if (dia && dia.value && dia.value !== m.fecha) params.fecha = dia.value;
-    if (quien && quien.value !== m.quien) params.quien = quien.value;
-    if (Object.keys(params).length === 1) throw new Error('No hay cambios que guardar.');
-    return api('editar_ahorro', params);
-  }));
-  const eliminar = crear('button', 'btn-peligro', 'Eliminar');
-  eliminar.type = 'button';
-  dosToques(eliminar, () => ejecutarEditor(eliminar, 'Eliminando…', () => api('borrar_ahorro', m.de ? { id: m.id, de: m.de } : { id: m.id })));
-  editor.append(guardar, eliminar);
-  return editor;
-}
-
 /* ---------- Mis registros ---------- */
 
 let registros = null; // "registros" ({ recurrentes, movimientos, categorias, hoy }) + los ingresos de "ingresos"
@@ -2156,7 +2109,7 @@ function tarjetaRegistro(r, hoja) {
   if (esRec && r.fin) chips.push(crear('span', 'chip', 'Hasta ' + fecha(r.fin)));
   return tarjetaLista(r.concepto, r.importe, chips, {
     sub: [esRec ? (r.tipo === 'presupuesto' ? 'Presupuesto' : 'Cargo fijo') : nombreDia(r.fecha), r.categoria].filter((x) => x).join(' · '),
-    crearEditor: () => editorRegistro(r, hoja)
+    crearEditor: () => editorRegistro(r, hoja, esRec ? dondeHoy(r) : {})
   });
 }
 
@@ -2165,73 +2118,6 @@ function tarjetaIngreso(i) {
   const chips = [crear('span', 'chip', fecha(i.fecha)), crear('span', 'chip chip-prim', i.tipo),
     crear('span', 'chip chip-acento', partirEtiqueta(i.mes)[0])];
   return tarjetaLista(i.concepto, i.importe, chips, { sub: 'Ingreso de ' + partirEtiqueta(i.mes)[0], crearEditor: () => editorIngreso(i) });
-}
-
-// Un dato que no se edita en este registro: se ve como texto, no como campo.
-function campoFijo(etiqueta, texto) {
-  const p = crear('p', 'campo-fijo');
-  p.append(crear('span', 'campo-fijo-etiqueta', etiqueta), crear('span', null, texto));
-  return p;
-}
-
-/*
- * Fase 18.3: editar un ingreso (editar_ingreso). Concepto, importe, fecha y mes; de una nómina, no el mes; de un
- * arrastre, nada (se corrige con «Recalcular»). El tipo nunca. Un solo Deshacer para todo. Si el cambio puede haber
- * dejado viejo un arrastre, la notificación lo dice.
- */
-function editorIngreso(i) {
-  const editor = crear('div', 'editor');
-  const eliminar = crear('button', 'btn-peligro', 'Eliminar');
-  eliminar.type = 'button';
-  dosToques(eliminar, () => ejecutarEditor(eliminar, 'Eliminando…', () => api('borrar_ingreso', { id: i.id })));
-  if (i.tipo === 'arrastre') {
-    editor.append(crear('p', 'aviso', 'El arrastre no se edita: se corrige con «Recalcular» en «Inicio» (toca el Ingreso del mes).'), eliminar);
-    return editor;
-  }
-  const esNomina = i.tipo === 'nómina';
-  const concepto = entrada('text', i.concepto);
-  concepto.maxLength = 60;
-  concepto.autocapitalize = 'sentences';
-  const importe = entrada('text', String(i.importe).replace('.', ','));
-  importe.inputMode = 'decimal';
-  const dia = entrada('date', i.fecha);
-  editor.append(campo('Concepto', concepto), campo('Importe (€)', importe), campo('Día en que entra', dia));
-  let mes = null;
-  if (esNomina) {
-    editor.append(campoFijo('Mes', partirEtiqueta(i.mes)[0] + ' · no se cambia (bórrala y vuelve a apuntarla)'));
-  } else {
-    mes = document.createElement('select');
-    (registros.meses || []).forEach((m) => {
-      const o = crear('option', null, m.etiqueta);
-      o.value = m.etiqueta;
-      o.selected = m.etiqueta === i.mes;
-      mes.append(o);
-    });
-    editor.append(campo('Mes al que va', mes));
-  }
-  editor.append(campoFijo('Tipo', i.tipo + ' · no se cambia'));
-  if (esNomina) editor.append(crear('p', 'aviso', 'Cambiar la fecha mueve el inicio del mes: algún gasto puntual puede pasar de un mes a otro.'));
-
-  const guardar = crear('button', 'btn-primario', 'Guardar cambios');
-  guardar.type = 'button';
-  guardar.addEventListener('click', () => ejecutarEditor(guardar, 'Guardando…', async () => {
-    const params = { id: i.id };
-    const c = concepto.value.replace(/\s+/g, ' ').trim();
-    if (!c) throw new Error('Escribe el concepto.');
-    if (c !== i.concepto) params.concepto = c;
-    const n = Math.round(Number(importe.value.replace(',', '.')) * 100) / 100;
-    if (!(n > 0)) throw new Error('Escribe un importe válido.');
-    if (n !== i.importe) params.importe = n;
-    if (dia.value && dia.value !== i.fecha) params.fecha = dia.value;
-    if (mes && mes.value !== i.mes) params.mes = mes.value;
-    if (Object.keys(params).length === 1) throw new Error('No hay cambios que guardar.');
-    const x = await api('editar_ingreso', params);
-    cacheMes.clear();   // la fecha de una nómina mueve el periodo de dos meses: mejor pedirlos todos otra vez
-    if (x.aviso) x.desc += ' · ' + x.aviso;
-    return x;
-  }));
-  editor.append(guardar, eliminar);
-  return editor;
 }
 
 // Tarjeta de una lista (concepto, importe y chips): al tocarla sube su editor en el panel.
@@ -2261,206 +2147,6 @@ function entrada(tipo, valor) {
   input.type = tipo;
   input.value = valor;
   return input;
-}
-
-function opcion(nombre, valor, titulo, ayuda, marcada) {
-  const label = crear('label', 'opcion');
-  const radio = entrada('radio', valor);
-  radio.name = nombre;
-  radio.checked = marcada;
-  const texto = crear('span', null, titulo);
-  texto.append(document.createElement('br'), crear('small', null, ayuda));
-  label.append(radio, texto);
-  return { label, radio };
-}
-
-// Editor de un gasto o de una regla, el mismo en «Registros», «Inicio» y «Mes».
-// opciones.desdeMes (fase 24, desde «Mes»): { etiqueta, fecha } — el cambio de importe, por el mes visto y sin fecha libre.
-// opciones.soloMes (fases 23 y 24): las veces y el importe solo de ese mes.
-function editorRegistro(r, hoja, opciones = {}) {
-  const esRec = hoja === 'Recurrentes';
-  const editor = crear('div', 'editor');
-
-  // Fase 18.2: un solo «Guardar cambios» para todo (nombre, importe, categoría y veces), con un Deshacer que lo
-  // revierte todo junto (guardar_registro, Guardar.gs). Antes, el nombre y las veces tenían su propio botón.
-  const nombre = entrada('text', r.concepto);
-  nombre.maxLength = 60;
-  nombre.autocapitalize = 'sentences';
-  editor.append(campo('Nombre', nombre));
-
-  // Fase 17: veces al mes de un mensual (no presupuesto).
-  let veces = null;
-  if (esRec && r.veces != null) {
-    veces = document.createElement('select');
-    opcionesVeces(veces, r.veces);
-    editor.append(campo('Veces al mes', veces),
-      crear('small', 'ayuda-veces', 'El importe es el de cada vez, y cada una lleva su casilla.'));
-  }
-
-  const importe = entrada('text', String(r.importe).replace('.', ','));
-  importe.inputMode = 'decimal';
-  const categoria = document.createElement('select');
-  registros.categorias.forEach((c) => {
-    const o = crear('option', null, c);
-    o.value = c;
-    o.selected = c === r.categoria;
-    categoria.append(o);
-  });
-  editor.append(campo('Importe (€)', importe), campo('Categoría', categoria));
-
-  // Fase 22: la fecha de un gasto puntual (la de un recurrente es un cambio de precio o una baja). El mismo rango que al
-  // crearlo (dos años antes o después de hoy); si cae en otro mes, el gasto pasa a ese mes.
-  let fecha = null;
-  if (!esRec && r.fecha) {
-    fecha = entrada('date', r.fecha);
-    fecha.min = sumarDias(registros.hoy, -730);
-    fecha.max = sumarDias(registros.hoy, 730);
-    editor.append(campo('Fecha', fecha), crear('small', 'ayuda-veces', 'Si la cambias a otro mes, el gasto pasa a ese mes.'));
-  }
-
-  // Recurrentes: un cambio de importe puede ser una corrección o un cambio de precio desde una fecha.
-  let esCambioPrecio = () => false;
-  let desde = null;
-  if (esRec && opciones.desdeMes) {
-    // Fase 24: desde «Mes», en palabras del mes visto. «Desde» es el día del cargo de ese mes: ese cargo ya va con el precio
-    // nuevo (si es el primero de la regla, el servidor lo trata como corrección).
-    const mes = partirEtiqueta(opciones.desdeMes.etiqueta)[0];
-    const grupo = document.createElement('fieldset');
-    grupo.append(crear('legend', null, 'Si cambia el importe…'));
-    const adelante = opcion('modo-' + r.id, 'cambioPrecio', 'Desde ' + mes + ' en adelante',
-      'Desde el cargo del ' + fechaCorta(opciones.desdeMes.fecha) + '; los meses anteriores se quedan como estaban.', true);
-    const principio = opcion('modo-' + r.id, 'correccion', 'Estaba mal desde el principio',
-      'Cambia también los meses pasados.', false);
-    grupo.append(adelante.label, principio.label,
-      crear('small', 'ayuda-veces', 'El nombre y la categoría cambian en todos los meses.'));
-    editor.append(grupo);
-    desde = { value: opciones.desdeMes.fecha };
-    esCambioPrecio = () => adelante.radio.checked;
-  } else if (esRec) {
-    const grupo = document.createElement('fieldset');
-    grupo.append(crear('legend', null, 'Si cambia el importe…'));
-    const correccion = opcion('modo-' + r.id, 'correccion', 'Corrección',
-      'El importe siempre fue este; cambia también los meses pasados.', true);
-    const cambio = opcion('modo-' + r.id, 'cambioPrecio', 'Cambio de precio',
-      'Desde una fecha; los meses anteriores se quedan como estaban.', false);
-    desde = entrada('date', opciones.desde || registros.hoy);
-    const campoDesde = campo('Desde', desde);
-    campoDesde.classList.add('oculto');
-    grupo.addEventListener('change', () => campoDesde.classList.toggle('oculto', !cambio.radio.checked));
-    grupo.append(correccion.label, cambio.label, campoDesde);
-    editor.append(grupo);
-    esCambioPrecio = () => cambio.radio.checked;
-  }
-
-  if (opciones.soloMes) editor.prepend(seccionSoloMes(r, opciones.soloMes), crear('hr', 'separador'),
-    crear('p', 'editor-titulo', 'Todos los meses'));
-
-  const guardar = crear('button', 'btn-primario', 'Guardar cambios');
-  guardar.type = 'button';
-  guardar.addEventListener('click', () => ejecutarEditor(guardar, 'Guardando…', async () => {
-    const params = { hoja, id: r.id };
-    const concepto = nombre.value.replace(/\s+/g, ' ').trim();
-    if (!concepto) throw new Error('Escribe el nombre.');
-    if (concepto !== r.concepto) params.concepto = concepto;
-    const cambios = {};
-    const nuevo = Math.round(Number(importe.value.replace(',', '.')) * 100) / 100;
-    if (!(nuevo > 0)) throw new Error('Escribe un importe válido.');
-    if (nuevo !== r.importe) cambios.importe = nuevo;
-    if (categoria.value !== r.categoria) cambios.categoria = categoria.value;
-    if (cambios.importe != null && esCambioPrecio()) {
-      cambios.modo = 'cambioPrecio';
-      cambios.desde = desde.value;
-    }
-    if (fecha && fecha.value && fecha.value !== r.fecha) cambios.fecha = fecha.value;
-    if (Object.keys(cambios).length) params.cambios = cambios;
-    if (veces && Number(veces.value) !== r.veces) params.veces = Number(veces.value);
-    if (!params.concepto && !params.cambios && !params.veces) throw new Error('No hay cambios que guardar.');
-    const x = await api('guardar_registro', params);
-    cacheMes.clear();   // el nombre, el importe, las veces o la fecha salen en «Mes»
-    if (x.aviso) x.desc += ' · ' + x.aviso;   // un arrastre que puede haber cambiado (fase 22)
-    return x;
-  }));
-  editor.append(guardar);
-
-  const acciones = crear('div', 'fila');
-  if (esRec) {
-    const fechaBaja = entrada('date', registros.hoy);
-    editor.append(campo('Fecha de baja', fechaBaja));
-    const baja = crear('button', 'btn-borde', 'Dar de baja');
-    baja.type = 'button';
-    dosToques(baja, () => ejecutarEditor(baja, 'Dando de baja…',
-      () => api('baja', { id: r.id, fecha_fin: fechaBaja.value })));
-    acciones.append(baja);
-  }
-  const eliminar = crear('button', 'btn-peligro', 'Eliminar');
-  eliminar.type = 'button';
-  dosToques(eliminar, () => ejecutarEditor(eliminar, 'Eliminando…', async () => {
-    const x = await api('eliminar', { hoja, id: r.id });
-    if (x.aviso) x.desc += ' · ' + x.aviso;   // fase 22
-    return x;
-  }));
-  acciones.append(eliminar);
-  editor.append(acciones);
-  return editor;
-}
-
-/*
- * Fases 23 y 24: «Solo este mes» en el editor de una regla mensual abierto desde «Mes»: las veces de ese mes (0–10; 0 = este
- * mes no se cobra) y el importe de cada vez, sin tocar los demás, y «Volver a lo habitual» si ya tiene excepción. Se guarda
- * con guardar_registro (excepcion_mes: se mandan las dos cosas y el servidor quita lo que vuelva a ser lo habitual), con su
- * Deshacer; las marcas de pagado que sobran ese mes se borran.
- */
-function seccionSoloMes(r, { etiqueta, linea }) {
-  const caja = crear('div', 'solo-mes');
-  const habituales = linea.veces_normales;
-  const ahora = linea.excepcion != null ? linea.excepcion : habituales;
-  const normal = linea.importe_normal != null ? linea.importe_normal : r.importe;
-  const importeAhora = linea.importe_excepcion != null ? linea.importe_excepcion : normal;
-  const conExcepcion = linea.excepcion != null || linea.importe_excepcion != null;
-  caja.append(crear('p', 'editor-titulo', 'Solo ' + partirEtiqueta(etiqueta)[0]));
-  const veces = document.createElement('select');
-  veces.replaceChildren(...Array.from({ length: 11 }, (_, k) => {
-    const o = crear('option', null, k === 0 ? '0 (este mes no)' : String(k));
-    o.value = String(k);
-    o.selected = k === ahora;
-    return o;
-  }));
-  const importe = entrada('text', String(importeAhora).replace('.', ','));
-  importe.inputMode = 'decimal';
-  const campoImporte = campo('Importe este mes (€)', importe);
-  const ayudaVeces = () => { importe.disabled = veces.value === '0'; };
-  veces.addEventListener('change', ayudaVeces);
-  ayudaVeces();
-  caja.append(campo('Veces este mes', veces), campoImporte, crear('small', 'ayuda-veces', 'Lo habitual: ' + textoVecesMes(habituales) +
-    ' a ' + euros(normal) + (habituales > 1 ? ' cada vez' : '') + '. Solo cambia este mes; los demás siguen igual.'));
-  const botones = crear('div', 'fila');
-  const guardarMes = crear('button', 'btn-suave', 'Guardar este mes');
-  guardarMes.type = 'button';
-  guardarMes.addEventListener('click', () => ejecutarEditor(guardarMes, 'Guardando…', () => {
-    const n = Number(veces.value);
-    const nuevo = Math.round(Number(importe.value.replace(',', '.')) * 100) / 100;
-    if (n > 0 && !(nuevo > 0)) throw new Error('Escribe un importe válido.');
-    if (n === ahora && (n === 0 || nuevo === importeAhora)) throw new Error('Este mes ya va así.');
-    if (n === habituales && (n === 0 || nuevo === normal) && !conExcepcion) throw new Error('Eso es lo habitual: no hay nada que cambiar.');
-    return guardarVecesMes(r.id, n === 0 ? { etiqueta, veces: 0 } : { etiqueta, veces: n, importe: nuevo });
-  }));
-  botones.append(guardarMes);
-  if (conExcepcion) {
-    const habitual = crear('button', 'btn-borde', 'Volver a lo habitual');
-    habitual.type = 'button';
-    habitual.addEventListener('click', () => ejecutarEditor(habitual, 'Guardando…',
-      () => guardarVecesMes(r.id, { etiqueta, habitual: true })));
-    botones.append(habitual);
-  }
-  caja.append(botones);
-  return caja;
-}
-
-async function guardarVecesMes(id, excepcion) {
-  const x = await api('guardar_registro', { hoja: 'Recurrentes', id, excepcion_mes: excepcion });
-  cacheMes.clear();
-  if (x.aviso) x.desc += ' · ' + x.aviso;   // el arrastre de un mes cerrado (fase 22)
-  return x;
 }
 
 // Acciones con consecuencias: el primer toque pide confirmación y el segundo la ejecuta.

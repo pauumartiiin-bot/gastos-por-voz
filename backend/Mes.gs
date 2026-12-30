@@ -211,13 +211,18 @@ function lineasRegla_(f, zona, pagos, vecesMes) {
   const unaVez = f.length > MES_COL_IMPORTE_MES_ - 1 && typeof f[MES_COL_IMPORTE_MES_ - 1] === 'number' ? f[MES_COL_IMPORTE_MES_ - 1] : f[5];
   const comun = { categoria: String(f[2]).trim(), concepto: String(f[1]), tipo: String(f[3]), frecuencia: String(f[4]),
                   fecha_cargo: f[13] instanceof Date ? textoFecha_(f[13], zona) : null, veces: veces };
-  // Fase 23: en los mensuales que no son presupuesto, las veces habituales y la excepción de este mes (o null). Fase 24:
-  // el importe habitual de una vez (Cálculo F) y el de la excepción (o null).
+  // Fase 23: en los mensuales que no son presupuesto, las veces habituales y la excepción de este mes (o null). Fases 24 y 33: en
+  // toda regla, el importe habitual de una vez (Cálculo F), el de la excepción y, si cada vez es distinta, el de cada una (o null).
   if (vecesMes && comun.frecuencia === 'mensual' && comun.tipo !== 'presupuesto') {
     comun.veces_normales = vecesMes.habituales[base] || 1;
     comun.excepcion = base in vecesMes.excepciones ? vecesMes.excepciones[base] : null;
+  }
+  const detalle = (vecesMes && vecesMes.detalles && vecesMes.detalles[base]) || null;
+  const deCadaVez = detalle && detalle.length === veces ? detalle : null;
+  if (vecesMes) {
     comun.importe_normal = redondear2_(f[5]);
     comun.importe_excepcion = vecesMes.importes && base in vecesMes.importes ? redondear2_(vecesMes.importes[base]) : null;
+    comun.importes_excepcion = deCadaVez;
   }
   if (comun.excepcion === 0) {   // este mes no se cobra: sin importe ni casilla
     return [Object.assign({}, comun, { id: base, importe: 0, sin_cargo: true, pagado: false, pagado_el: null })];
@@ -227,13 +232,13 @@ function lineasRegla_(f, zona, pagos, vecesMes) {
     { pagado: p ? p.estado === 'pagado' : false, pagado_el: p && p.estado === 'pagado' ? p.el : null });
   if (veces > 1 && comun.tipo !== 'presupuesto') {
     return Array.from({ length: veces }, (_, k) => linea({ id: base + '#' + (k + 1), base: base, vez: k + 1,
-      importe: redondear2_(unaVez) }, marca([base + '#' + (k + 1), base])));
+      importe: redondear2_(deCadaVez ? deCadaVez[k] : unaVez) }, marca([base + '#' + (k + 1), base])));
   }
   return [linea({ id: base, importe: redondear2_(f[15]) }, marca([base, base + '#1']))];
 }
 
 /**
- * Fases 23 y 24: { excepciones: { regla: veces }, importes: { regla: importe } de ese mes (Excepciones.gs), habituales:
+ * Fases 23, 24 y 33: { excepciones: { regla: veces }, importes: { regla: importe }, detalles: { regla: [importes] } de ese mes (Excepciones.gs), habituales:
  * { regla: Veces_mes } } para lineasRegla_.
  */
 function vecesDelMes_(libro, etiqueta) {
@@ -243,7 +248,7 @@ function vecesDelMes_(libro, etiqueta) {
     rec.getRange(2, 1, rec.getLastRow() - 1, VEC_COL_).getValues().forEach((f) => { habituales[String(f[0])] = vecesDe_(f[VEC_COL_ - 1]); });
   }
   const exc = excepcionesDelMes_(libro, etiqueta);
-  return { excepciones: exc.veces, importes: exc.importes, habituales: habituales };
+  return { excepciones: exc.veces, importes: exc.importes, detalles: exc.detalles, habituales: habituales };
 }
 
 /** ¿Está pagado? Sin fila en Pagos, el estado normal; con fila, el que dice su Estado. */

@@ -3,14 +3,14 @@
  * son 2; 0 = ese mes no se cobra). Fase 24: también el importe de cada vez solo en un mes (la tarjeta, 65 € en enero
  * aunque normalmente son 40 €). Archivo nuevo en la fase 23.
  *  - Pestaña «Excepciones»: ID (X001) · Creado · Mes (etiqueta de Meses) · Regla (R…) · Veces (0–10; vacía = las
- *    habituales) · Importe (fase 24; vacío = el habitual). Una fila por mes y regla. El ID va en la columna A porque el
+ *    habituales) · Importe (fase 24; vacío = el habitual) · Importes (fase 33; «13 + 12» si cada vez es distinta: entonces
+ *    Importe es la media, y por las veces da la suma exacta). Una fila por mes y regla. El ID va en la columna A porque el
  *    Deshacer de la v1 busca las filas por ella (pasos «borrar» y «celda»); al recuperar una fila («fila») formatea las
- *    columnas 2, 4 y 7 como las de Movimientos: aquí son Creado (fecha), Regla (texto: el formato de euros no le hace nada)
- *    y una vacía.
+ *    columnas 2, 4 y 7 como las de Movimientos: aquí son Creado (fecha) y dos textos, a los que el formato no les hace nada.
  *  - La hoja calcula: Cálculo!R usa las veces de la excepción del mes de Resumen!B1 si las hay (aplicarFase23) y Cálculo!S
  *    su importe (aplicarFase24), con P = S × O. El Resumen, «Mes» y `cuadra` salen solos.
- *  - Solo mensuales que no son presupuesto (los que tienen «Veces al mes») y solo en un mes en que la regla tiene cargo.
- *    Poner lo habitual es quitar esa parte; sin ninguna parte, la fila se borra.
+ *  - Las veces, solo en los mensuales que no son presupuesto (los que tienen «Veces al mes»); el importe, en cualquier regla (fase
+ *    33: antes, solo en esos). Y solo en un mes en que la regla tiene cargo. Poner lo habitual es quitar esa parte; sin ninguna parte, la fila se borra.
  *  - Lo que depende de las veces de un mes: Pagos (al bajar, se borran las marcas que sobran; la limpieza y «pagar» usan
  *    las veces del mes, no las de la regla), el cambio de precio (las excepciones desde el primer cargo de la regla nueva
  *    pasan a ella, con su importe) y los IDs reutilizados (tras eliminar o deshacer, se borran las excepciones de reglas
@@ -18,29 +18,33 @@
  */
 
 const EXC_HOJA_ = 'Excepciones';
-const EXC_COL_ = { ID: 1, CREADO: 2, MES: 3, REGLA: 4, VECES: 5, IMPORTE: 6 };
+const EXC_COL_ = { ID: 1, CREADO: 2, MES: 3, REGLA: 4, VECES: 5, IMPORTE: 6, IMPORTES: 7 };
 
 /**
- * Las filas de Excepciones: [{ fila, id, mes, regla, veces, importe }]; veces e importe, null si la celda está vacía (fase 24:
- * una fila solo de importe no es «0 veces»). Sin la pestaña (antes de la fase 23), ninguna; sin la columna F, sin importe.
+ * Las filas de Excepciones: [{ fila, id, mes, regla, veces, importe, importes }]; veces e importe, null si la celda está vacía
+ * (fase 24: una fila solo de importe no es «0 veces»); importes, null salvo que cada vez sea distinta (y si alguien cambió
+ * Importe a mano y ya no es su media, manda Importe). Sin la pestaña o sin una columna (fases 23, 24 y 33), como si estuviera vacía.
  */
 function leerExcepciones_(libro) {
   const h = libro.getSheetByName(EXC_HOJA_);
   if (!h || h.getLastRow() < 2) return [];
-  const cols = Math.min(Math.max(h.getLastColumn(), EXC_COL_.VECES), EXC_COL_.IMPORTE);
+  const cols = Math.min(Math.max(h.getLastColumn(), EXC_COL_.VECES), EXC_COL_.IMPORTES);
   const num = (v) => (v === '' || v == null ? null : Number(v));
   return h.getRange(2, 1, h.getLastRow() - 1, cols).getValues()
     .map((f, i) => ({ fila: i + 2, id: String(f[0]), mes: String(f[EXC_COL_.MES - 1]), regla: String(f[EXC_COL_.REGLA - 1]),
-                      veces: num(f[EXC_COL_.VECES - 1]), importe: cols >= EXC_COL_.IMPORTE ? num(f[EXC_COL_.IMPORTE - 1]) : null }))
+                      veces: num(f[EXC_COL_.VECES - 1]), importe: cols >= EXC_COL_.IMPORTE ? num(f[EXC_COL_.IMPORTE - 1]) : null,
+                      importes: cols >= EXC_COL_.IMPORTES ? detalleDe_(f[EXC_COL_.IMPORTES - 1]) : null }))
+    .map((x) => (x.importes && Math.abs(media_(x.importes) - x.importe) > 0.005 ? Object.assign(x, { importes: null }) : x))
     .filter((x) => x.id && x.mes && x.regla);
 }
 
-/** { veces: { regla: veces }, importes: { regla: importe } } de un mes (solo las partes que tiene cada fila). */
+/** { veces: { regla: veces }, importes: { regla: importe }, detalles: { regla: [importe de cada vez] } } de un mes (solo lo que tiene cada fila). */
 function excepcionesDelMes_(libro, etiqueta) {
-  const r = { veces: {}, importes: {} };
+  const r = { veces: {}, importes: {}, detalles: {} };
   leerExcepciones_(libro).filter((x) => x.mes === etiqueta).forEach((x) => {
     if (x.veces != null) r.veces[x.regla] = x.veces;
     if (x.importe != null) r.importes[x.regla] = x.importe;
+    if (x.importes) r.detalles[x.regla] = x.importes;
   });
   return r;
 }
@@ -52,88 +56,138 @@ function excepcionesPorMes_(libro) {
   return r;
 }
 
-/** «2 veces a 12,00 €», «40 €» (una vez) o «no se cobra». */
-function textoExcepcion_(veces, importe, conVeces) {
+/** «2 veces a 12,00 €», «40 €» (una vez), «13,00 € + 12,00 €» (cada vez, distinta) o «no se cobra». */
+function textoExcepcion_(veces, importe, conVeces, importes) {
   if (veces === 0) return 'no se cobra';
+  if (importes) return importes.map(textoEuros_).join(' + ');
   return conVeces ? textoVeces_(veces) + ' a ' + textoEuros_(importe) : textoEuros_(importe);   // Veces.gs, Ingresos.gs
 }
 
+/** «13 + 12,50» ↔ [13, 12.5]: el importe de cada vez (fase 33). null si no son dos o más importes. */
+function detalleDe_(texto) {
+  const partes = String(texto == null ? '' : texto).split('+').map((x) => Number(x.trim().replace(',', '.')));
+  return partes.length > 1 && partes.every((n) => n > 0) ? partes : null;
+}
+
+function textoDetalle_(importes) {
+  return importes ? importes.map((n) => String(n).replace('.', ',')).join(' + ') : '';
+}
+
+function media_(importes) {
+  return importes.reduce((t, n) => t + n, 0) / importes.length;
+}
+
 /**
- * Lo que hay que hacer con `excepcion_mes: { etiqueta, veces?, importe? }` o `{ etiqueta, habitual: true }` (la fase 23 lo
- * llamaba `veces_mes`: se acepta igual). Una parte que no viene se queda como está; `importe: null` o '' es el habitual;
- * una parte igual a lo habitual se quita; con 0 veces, el importe no cuenta. Devuelve { excepcionMes } o { error }.
- * Comprueba en la hoja (enMes_, ~1,5 s si B1 no está ya en ese mes) que ese mes la regla tiene cargo.
+ * Lo que hay que hacer con `excepcion_mes: { etiqueta, veces?, importe? | importes? }` o `{ etiqueta, habitual: true }` (la fase
+ * 23 lo llamaba `veces_mes`: se acepta igual). Una parte que no viene se queda como está; `importe: null` o '' es el habitual;
+ * una parte igual a lo habitual se quita; con 0 veces, el importe no cuenta. `importes` (fase 33) es el de cada vez, tantos como
+ * veces ese mes; si son iguales, es un `importe`. Con ellos se guardan también las veces, aunque sean las habituales: si
+ * mañana cambian, ese mes sigue como fue. nuevos: { veces, importe } que la regla va a tener tras esta misma petición.
+ * Devuelve { excepcionMes } o { error }. Comprueba en la hoja (enMes_, ~1,5 s si B1 no está ya en ese mes) que tiene cargo.
  */
-function planExcepcionMes_(libro, em, esRec, actual, filaRegla, meses) {
+function planExcepcionMes_(libro, em, esRec, actual, filaRegla, meses, nuevos) {
   if (!esRec) return { error: 'Solo los gastos recurrentes cambian en un mes concreto.' };
   if (!em || typeof em !== 'object') return { error: 'Indica el mes y lo que cambia.' };
   const etiqueta = String(em.etiqueta == null ? '' : em.etiqueta);
   if (!meses.some((m) => m.etiqueta === etiqueta)) return { error: 'Ese mes no está en la pestaña Meses.' };
-  if (String(actual[COL.TIPO - 1]).trim() === 'presupuesto') return { error: 'Un presupuesto no cambia solo en un mes: cámbialo para todos los meses.' };   // COL, v1
-  if (String(actual[COL.FREC - 1]).trim() !== 'mensual') {
-    return { error: 'Solo los gastos mensuales cambian en un mes concreto (los semanales ya llevan una casilla por semana).' };
-  }
-  const habVeces = vecesDe_(actual[VEC_COL_ - 1]);   // Veces.gs
-  const habImporte = Math.round(Number(actual[COL.IMPORTE - 1]) * 100) / 100;
+  const esPresupuesto = String(actual[COL.TIPO - 1]).trim() === 'presupuesto';   // COL, v1
+  const frecuencia = String(actual[COL.FREC - 1]).trim();
+  const conVeces = frecuencia === 'mensual' && !esPresupuesto;   // los únicos con «Veces al mes»
+  const habVeces = !conVeces ? 1 : nuevos && nuevos.veces ? nuevos.veces : vecesDe_(actual[VEC_COL_ - 1]);   // Veces.gs
+  const habImporte = Math.round(Number(nuevos && nuevos.importe ? nuevos.importe : actual[COL.IMPORTE - 1]) * 100) / 100;
   const regla = String(actual[0]);
   const exc = leerExcepciones_(libro).filter((x) => x.mes === etiqueta && x.regla === regla)[0] || null;
-  const antes = { veces: exc ? exc.veces : null, importe: exc ? exc.importe : null };
-  let veces = antes.veces;
-  let importe = antes.importe;
+  const antes = { veces: exc ? exc.veces : null, importe: exc ? exc.importe : null, importes: exc ? exc.importes : null };
+  let { veces, importe, importes } = antes;
   if (em.habitual === true) {
     if (!exc) return { error: 'Ese mes ya va con lo habitual.' };
-    veces = null;
-    importe = null;
+    veces = importe = importes = null;
   } else {
     if ('veces' in em) {
+      if (!conVeces) {
+        return { error: esPresupuesto ? 'Un presupuesto no se cobra: no tiene veces al mes.'
+          : 'Solo los gastos mensuales cambian de veces en un mes (los semanales ya llevan una casilla por semana).' };
+      }
       if (!(typeof em.veces === 'number' && Number.isInteger(em.veces) && em.veces >= 0 && em.veces <= VEC_MAX_)) {
         return { error: 'Las veces de un mes tienen que ser un número entero del 0 al ' + VEC_MAX_ + '.' };
       }
-      veces = em.veces === habVeces ? null : em.veces;
+      veces = em.veces;
+      if (importes && importes.length !== veces) importe = importes = null;   // eran de otras veces
     }
-    if ('importe' in em) {
+    const pone = (v) => v != null && v !== '';
+    if (pone(em.importe) || em.importes != null) {
       const h = libro.getSheetByName(EXC_HOJA_);
-      if (em.importe != null && em.importe !== '' && (!h || h.getRange(1, EXC_COL_.IMPORTE).getValue() !== 'Importe')) {
-        return { error: 'Esta hoja aún no admite el importe de un solo mes (falta aplicarFase24).' };
-      }
-      if (em.importe == null || em.importe === '') importe = null;
-      else {
-        const n = Number(String(em.importe).replace(',', '.'));
-        if (!(n > 0) || n > LIMITES.importeMax) return { error: 'El importe de este mes tiene que ser mayor que 0 y como mucho ' + LIMITES.importeMax + ' €.' };   // v1
-        importe = Math.round(n * 100) / 100 === habImporte ? null : Math.round(n * 100) / 100;
-      }
+      const tiene = (col, nombre) => h && h.getRange(1, col).getValue() === nombre;
+      if (!tiene(EXC_COL_.IMPORTE, 'Importe')) return { error: 'Esta hoja aún no admite el importe de un solo mes (falta aplicarFase24).' };
+      if ((em.importes != null || !conVeces) && !tiene(EXC_COL_.IMPORTES, 'Importes')) return { error: 'Esta hoja aún no admite ese cambio en un solo mes (falta aplicarFase33).' };
     }
-    if (veces === 0) importe = null;   // este mes no se cobra: el importe no cuenta
-    if (veces === antes.veces && importe === antes.importe) {
+    const valido = (v) => {
+      const n = Number(String(v).replace(',', '.'));
+      return n > 0 && n <= LIMITES.importeMax ? Math.round(n * 100) / 100 : null;   // v1
+    };
+    const malo = { error: 'El importe de este mes tiene que ser mayor que 0 y como mucho ' + LIMITES.importeMax + ' €.' };
+    if (em.importes != null) {
+      if (!Array.isArray(em.importes) || em.importes.length < 2) return { error: 'Indica el importe de cada vez.' };
+      importes = em.importes.map(valido);
+      if (importes.some((n) => n == null)) return malo;
+      const cuantas = veces == null ? habVeces : veces;
+      if (frecuencia !== 'semanal' && (!conVeces || importes.length !== cuantas)) {
+        return { error: conVeces ? 'Hacen falta ' + cuantas + ' importes, uno por vez.' : 'Ese gasto se cobra una sola vez al mes.' };
+      }
+      if (importes.every((n) => n === importes[0])) {
+        importe = importes[0];
+        importes = null;
+      } else {
+        importe = media_(importes);   // la hoja multiplica por las veces: la suma sale exacta
+        if (conVeces) veces = cuantas;
+      }
+    } else if ('importe' in em) {
+      importe = pone(em.importe) ? valido(em.importe) : null;
+      importes = null;
+      if (pone(em.importe) && importe == null) return malo;
+    }
+    if (!importes) {
+      if (importe === habImporte || veces === 0) importe = null;   // con 0 veces no se cobra: el importe no cuenta
+      if (veces === habVeces) veces = null;
+    }
+    if (veces === antes.veces && importe === antes.importe && textoDetalle_(importes) === textoDetalle_(antes.importes)) {
       const v = veces == null ? habVeces : veces;
-      return { error: 'Ese mes ya va con ' + textoExcepcion_(v, importe == null ? habImporte : importe, v > 1 || habVeces > 1) +
+      return { error: 'Ese mes ya va con ' + textoExcepcion_(v, importe == null ? habImporte : importe, v > 1 || habVeces > 1, importes) +
                       (exc ? '' : ' (lo habitual)') + '.' };
     }
   }
-  // Ese mes, ¿tiene cargo? Cálculo va por número de fila (la de Recurrentes): su N es la fecha del cargo del mes de B1.
-  const cargo = conBloqueo_(() => enMes_(libro, etiqueta, () => libro.getSheetByName('Cálculo').getRange(filaRegla, 14).getValue()));   // v1, Mes.gs
-  if (!(cargo instanceof Date)) return { error: 'En ' + etiqueta.split(' (')[0] + ' no hay cargo de «' + actual[COL.CONCEPTO - 1] + '».' };
-  return { excepcionMes: { etiqueta: etiqueta, regla: regla, veces: veces, importe: importe, antes: antes, excepcion: exc,
+  // Ese mes, ¿tiene cargo? Cálculo va por número de fila (la de Recurrentes): N, la fecha del cargo del mes de B1, y O, sus veces.
+  const [cargo, cuantas] = conBloqueo_(() => enMes_(libro, etiqueta, () => libro.getSheetByName('Cálculo').getRange(filaRegla, 14, 1, 2).getValues()[0]));   // v1, Mes.gs
+  if (!(cargo instanceof Date) && !(frecuencia === 'semanal' && Number(cuantas) > 0)) {   // las semanales no tienen fecha en N
+    return { error: 'En ' + etiqueta.split(' (')[0] + ' no hay cargo de «' + actual[COL.CONCEPTO - 1] + '».' };
+  }
+  if (importes && frecuencia === 'semanal' && importes.length !== Number(cuantas)) return { error: 'Hacen falta ' + cuantas + ' importes, uno por semana.' };
+  return { excepcionMes: { etiqueta: etiqueta, regla: regla, veces: veces, importe: importe, importes: importes, antes: antes, excepcion: exc,
                            habVeces: habVeces, habImporte: habImporte,
                            accion: veces == null && importe == null ? 'quitar' : exc ? 'cambiar' : 'crear' } };
 }
 
 /**
  * El texto de la notificación, solo con lo que cambia: «Enero: 40 € → 65 €, solo este mes», «Noviembre: 2 veces → 1 vez,
- * solo este mes», «… 1 vez a 25,00 € → 2 veces a 15,00 €…» o «Noviembre: vuelve a lo habitual (2 veces)».
+ * solo este mes», «… 1 vez a 25,00 € → 2 veces a 15,00 €…», «… 2 veces a 12,00 € → 13,00 € + 12,00 €…» (fase 33) o
+ * «Noviembre: vuelve a lo habitual (2 veces)».
  */
 function textoExcepcionMes_(em) {
   const mes = em.etiqueta.split(' (')[0];
   const v = (x) => (x == null ? em.habVeces : x);
   const i = (x) => (x == null ? em.habImporte : x);
-  const conVeces = v(em.antes.veces) !== v(em.veces) || v(em.antes.veces) === 0 || v(em.veces) === 0;
-  const conImporte = i(em.antes.importe) !== i(em.veces === 0 ? null : em.importe) && v(em.veces) !== 0 && v(em.antes.veces) !== 0;
-  const texto = (vx, ix) => (v(vx) === 0 ? 'no se cobra'
-    : [conVeces || !conImporte ? textoVeces_(v(vx)) : '', conImporte ? textoEuros_(i(ix)) : ''].filter((x) => x).join(' a '));   // Veces.gs, Ingresos.gs
   if (em.accion === 'quitar') {
     const partes = [em.antes.veces != null || em.habVeces > 1 ? textoVeces_(em.habVeces) : '', em.antes.importe != null ? textoEuros_(em.habImporte) : ''];
     return mes + ': vuelve a lo habitual (' + partes.filter((x) => x).join(' a ') + ')';
   }
+  if (em.importes || em.antes.importes) {
+    const todo = (x) => textoExcepcion_(v(x.veces), i(x.importe), true, x.importes);
+    return mes + ': ' + todo(em.antes) + ' → ' + todo(em) + ', solo este mes';
+  }
+  const conVeces = v(em.antes.veces) !== v(em.veces) || v(em.antes.veces) === 0 || v(em.veces) === 0;
+  const conImporte = i(em.antes.importe) !== i(em.veces === 0 ? null : em.importe) && v(em.veces) !== 0 && v(em.antes.veces) !== 0;
+  const texto = (vx, ix) => (v(vx) === 0 ? 'no se cobra'
+    : [conVeces || !conImporte ? textoVeces_(v(vx)) : '', conImporte ? textoEuros_(i(ix)) : ''].filter((x) => x).join(' a '));   // Veces.gs, Ingresos.gs
   return mes + ': ' + texto(em.antes.veces, em.antes.importe) + ' → ' + texto(em.veces, em.importe) + ', solo este mes';
 }
 
@@ -148,12 +202,15 @@ function aplicarExcepcionMes_(em) {
     if (!h) throw new Error('Falta la pestaña «Excepciones» (aplicarFase23).');
     const conImporte = h.getRange(1, EXC_COL_.IMPORTE).getValue() === 'Importe';
     if (em.importe != null && !conImporte) throw new Error('Falta la columna «Importe» en Excepciones (aplicarFase24).');
+    const conImportes = h.getRange(1, EXC_COL_.IMPORTES).getValue() === 'Importes';
+    if (em.importes && !conImportes) throw new Error('Falta la columna «Importes» en Excepciones (aplicarFase33).');
     const celda = (v) => (v == null ? '' : v);
     let pasos;
     if (em.accion === 'crear') {
       const id = siguienteId_(h, 'X');   // v1
       const fila = [id, ahoraSerial_(), em.etiqueta, em.regla, celda(em.veces)];
       if (conImporte) fila.push(celda(em.importe));
+      if (conImportes) fila.push(textoDetalle_(em.importes));
       escribirFila_(h, fila, { 2: 'dd/mm/yyyy hh:mm' });   // v1
       pasos = [{ op: 'borrar', hoja: EXC_HOJA_, id: id }];
     } else {
@@ -169,14 +226,19 @@ function aplicarExcepcionMes_(em) {
           h.getRange(fila, EXC_COL_.IMPORTE).setValue(celda(em.importe));
           pasos.push({ op: 'celda', hoja: EXC_HOJA_, id: em.excepcion.id, col: EXC_COL_.IMPORTE, valor: celda(em.antes.importe) });
         }
+        if (textoDetalle_(em.importes) !== textoDetalle_(em.antes.importes)) {
+          h.getRange(fila, EXC_COL_.IMPORTES).setValue(textoDetalle_(em.importes));
+          pasos.push({ op: 'celda', hoja: EXC_HOJA_, id: em.excepcion.id, col: EXC_COL_.IMPORTES, valor: textoDetalle_(em.antes.importes) });
+        }
       } else {
-        const valores = h.getRange(fila, 1, 1, conImporte ? EXC_COL_.IMPORTE : EXC_COL_.VECES).getValues()[0].map(aJSON_);   // v1
+        const valores = h.getRange(fila, 1, 1, conImportes ? EXC_COL_.IMPORTES : conImporte ? EXC_COL_.IMPORTE : EXC_COL_.VECES).getValues()[0].map(aJSON_);   // v1
         h.deleteRow(fila);
         pasos = [{ op: 'fila', hoja: EXC_HOJA_, valores: valores }];
       }
     }
     const v = (x) => (x == null ? em.habVeces : x);
-    ajustarPagosDelMes_(libro, em.etiqueta, em.regla, v(em.antes.veces), v(em.veces));
+    // Solo si cambian las veces: un semanal con otro importe conserva las marcas de todas sus semanas.
+    if (v(em.antes.veces) !== v(em.veces)) ajustarPagosDelMes_(libro, em.etiqueta, em.regla, v(em.antes.veces), v(em.veces));
     return pasos;
   });
 }
@@ -261,7 +323,7 @@ function limpiarExcepcionesTrasBorrar_() {
 }
 
 /**
- * Prueba desde el editor (fases 23 y 24), con una regla mensual de prueba de 2 veces a 10 € desde el penúltimo mes de Meses
+ * Prueba desde el editor (fases 23, 24 y 33), con una regla mensual de prueba de 2 veces a 10 € desde el penúltimo mes de Meses
  * (sin fin: el cambio de precio de la v1 exige que queden cargos después). Las veces van con `veces_mes` (el nombre de la
  * fase 23, que se sigue aceptando) y el importe con `excepcion_mes`. Limpieza en finally: Recurrentes, Cálculo,
  * Excepciones, Pagos y el Deshacer pendiente como estaban.
@@ -274,6 +336,7 @@ function probarExcepciones() {
   const exc = libro.getSheetByName(EXC_HOJA_);
   if (!exc) return Logger.log('❌ Falta la pestaña «Excepciones»: ejecuta antes aplicarFase23().');
   if (exc.getRange(1, EXC_COL_.IMPORTE).getValue() !== 'Importe') return Logger.log('❌ Falta la columna «Importe» en Excepciones: ejecuta antes aplicarFase24().');
+  if (exc.getRange(1, EXC_COL_.IMPORTES).getValue() !== 'Importes') return Logger.log('❌ Falta la columna «Importes» en Excepciones: ejecuta antes aplicarFase33().');
   const props = PropertiesService.getScriptProperties();
   const token = props.getProperty('TOKEN');
   const ultimo = props.getProperty('ULTIMO');
@@ -318,10 +381,14 @@ function probarExcepciones() {
       ['importe negativo', { etiqueta: n.etiqueta, importe: -5 }],
       ['importe texto', { etiqueta: n.etiqueta, importe: 'diez' }],
       ['importe de un mes inventado', { etiqueta: 'Mes inventado', importe: 25 }],
-      ['el importe habitual (10) sin excepción', { etiqueta: n.etiqueta, importe: 10 }]
+      ['el importe habitual (10) sin excepción', { etiqueta: n.etiqueta, importe: 10 }],
+      ['tres importes en un mes de 2 veces', { etiqueta: n.etiqueta, importes: [10, 11, 12] }],   // fase 33
+      ['un solo importe en la lista', { etiqueta: n.etiqueta, importes: [13] }],
+      ['un importe 0 en la lista', { etiqueta: n.etiqueta, importes: [13, 0] }],
+      ['los importes habituales en la lista', { etiqueta: n.etiqueta, importes: [10, 10] }]
     ];
     const anuladas = [['semanal', 'semanal', 'fijo', { veces: 1 }], ['presupuesto', 'mensual', 'presupuesto', { veces: 1 }],
-                      ['semanal (importe)', 'semanal', 'fijo', { importe: 25 }], ['presupuesto (importe)', 'mensual', 'presupuesto', { importe: 25 }]];
+                      ['presupuesto (dos importes)', 'mensual', 'presupuesto', { importes: [12, 13] }]];
     let ok = 0;
     casos.forEach(([caso, vm]) => {
       const antes = props.getProperty('ULTIMO');
@@ -426,6 +493,57 @@ function probarExcepciones() {
     log(i5f && i5f.veces === 2 && i5f.importe === null && enMes(n, regla).total === 20, 'Deshacer → ' + i5.desc + ' · vuelve a 2 veces sin importe');
     const i6 = guardar({ id: regla, excepcion_mes: { etiqueta: n.etiqueta, habitual: true } });
     log(!filaExc(regla, n) && enMes(n, regla).total === 10, 'Volver a lo habitual → ' + (i6.desc || i6.mensaje));
+
+    // Fase 33: cada vez, un importe. 2 veces: 13 y 12 → 25 €; el mes siguiente, igual; se guardan las veces; Deshacer.
+    const filaRegla = () => buscarFilaPorId_(rec, regla);   // v1
+    rec.getRange(filaRegla(), VEC_COL_).setValue(2);
+    const j1 = guardar({ id: regla, excepcion_mes: { etiqueta: n.etiqueta, veces: 2, importes: [13, 12] } });
+    const j1n = enMes(n, regla);
+    const j1f = filaExc(regla, n);
+    log(j1.ok !== false && lineas(j1n) === '13+12 = 25 €' && j1n.r.cuadra && j1f.veces === 2 && enMes(n1, regla).total === 20 &&
+        String(j1n.lineas[1].importes_excepcion) === '13,12', 'Cada vez, un importe → ' + (j1.desc || j1.mensaje) + ' · ' + lineas(j1n) + ' · cuadra ' + j1n.r.cuadra);
+    const j2 = guardar({ id: regla, excepcion_mes: { etiqueta: n.etiqueta, veces: 3, importes: [10.01, 11, 12.33] } });   // la media no es exacta
+    const j2n = enMes(n, regla);
+    log(lineas(j2n) === '10.01+11+12.33 = 33.34 €' && j2n.r.cuadra, 'Tres distintos, con céntimos → ' + (j2.desc || j2.mensaje) + ' · ' + lineas(j2n) + ' · cuadra ' + j2n.r.cuadra);
+    deshacer(token);
+    log(lineas(enMes(n, regla)) === '13+12 = 25 €', 'Deshacer → vuelven 13 y 12');
+    const j3 = guardar({ id: regla, excepcion_mes: { etiqueta: n.etiqueta, veces: 1, importe: 13 } });
+    log(lineas(enMes(n, regla)) === '13 = 13 €' && !filaExc(regla, n).importes, 'De dos importes a una vez → ' + (j3.desc || j3.mensaje));
+    guardar({ id: regla, excepcion_mes: { etiqueta: n.etiqueta, veces: 2, importes: [13, 12] } });
+    const j4 = guardar({ id: regla, excepcion_mes: { etiqueta: n.etiqueta, habitual: true } });
+    const j4n = !filaExc(regla, n) && enMes(n, regla).total === 20;
+    deshacer(token);
+    log(j4n && lineas(enMes(n, regla)) === '13+12 = 25 €', 'Volver a lo habitual → ' + (j4.desc || j4.mensaje) + ' · Deshacer → vuelven 13 y 12');
+
+    // Un precio nuevo «desde» ese mes quita lo que ese mes tenía distinto (si no, lo taparía); un solo Deshacer lo devuelve todo.
+    guardar({ id: regla, excepcion_mes: { etiqueta: n1.etiqueta, veces: 2, importes: [13, 12] } });
+    const j5 = guardar({ id: regla, cambios: { importe: 14, modo: 'cambioPrecio', desde: n1.inicio }, excepcion_mes: { etiqueta: n1.etiqueta, habitual: true } });
+    if (j5.id_nuevo) ids.push(j5.id_nuevo);
+    const j5n = enMes(n1, j5.id_nuevo);
+    deshacer(token);
+    log(j5.ok !== false && lineas(j5n) === '14+14 = 28 €' && lineas(enMes(n1, regla)) === '13+12 = 25 €', 'Precio nuevo desde ' + nombreMes(n1) + ' con un cambio de ese mes → ' +
+        (j5.desc || j5.mensaje) + ' · ' + lineas(j5n) + ' · Deshacer → ' + lineas(enMes(n1, regla)));
+    [n, n1].forEach((m) => guardar({ id: regla, excepcion_mes: { etiqueta: m.etiqueta, habitual: true } }));
+
+    // El importe de un solo mes, también en un presupuesto y en un semanal (la misma regla, un momento).
+    const como = (frecuencia, tipo) => { rec.getRange(filaRegla(), COL.FREC).setValue(frecuencia); rec.getRange(filaRegla(), COL.TIPO).setValue(tipo); };
+    como('mensual', 'presupuesto');
+    const j6 = guardar({ id: regla, excepcion_mes: { etiqueta: n.etiqueta, importe: 25 } });
+    const j6n = enMes(n, regla);
+    const j6s = enMes(n1, regla);
+    log(j6.ok !== false && j6n.total === 25 && j6s.total === 10 && j6n.r.cuadra && j6n.lineas[0].importe_normal === 10, 'Un presupuesto, 25 € solo en ' + nombreMes(n) + ' → ' +
+        (j6.desc || j6.mensaje) + ' · ' + nombreMes(n1) + ': ' + j6s.total + ' € · cuadra ' + j6n.r.cuadra);
+    guardar({ id: regla, excepcion_mes: { etiqueta: n.etiqueta, habitual: true } });
+    como('semanal', 'fijo');
+    const semanas = enMes(n, regla).lineas.length;
+    pagar_({ etiqueta: n.etiqueta, id: regla + '#3', pagado: true });   // Pagos.gs
+    const j7 = guardar({ id: regla, excepcion_mes: { etiqueta: n.etiqueta, importes: Array.from({ length: semanas }, (_, k) => 10 + k) } });
+    const j7n = enMes(n, regla);
+    log(j7.ok !== false && j7n.lineas.length === semanas && j7n.lineas.every((g, k) => g.importe === 10 + k) && j7n.r.cuadra && j7n.lineas[2].pagado,
+        'Un semanal, cada semana distinta (y la 3.ª sigue pagada) → ' + (j7.desc || j7.mensaje) + ' · cuadra ' + j7n.r.cuadra);
+    guardar({ id: regla, excepcion_mes: { etiqueta: n.etiqueta, habitual: true } });
+    como('mensual', 'fijo');
+    rec.getRange(filaRegla(), VEC_COL_).clearContent();
 
     // Fase 24 (B): un cambio de precio «Desde» el inicio de la regla es una corrección (la v1 lo rechazaría), con un Deshacer.
     const cp = guardar({ id: regla, cambios: { importe: 12, modo: 'cambioPrecio', desde: n.inicio } });

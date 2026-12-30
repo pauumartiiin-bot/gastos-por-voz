@@ -206,6 +206,6 @@ function abrirDia(fecha) {
 
 // La misma línea y el mismo editor que en «Inicio», con los datos del mes al que pertenece.
 function lineaApunte({ g, datos, categoria }, detalle) {
-  return g.fecha ? lineaGasto(g, detalle, () => editorMovimientoMes(g, categoria), datos)
-    : lineaGasto(g, detalle, () => editorReglaMes(g, datos), datos);
+  return g.fecha ? lineaGasto(g, detalle, (pagado) => editorMovimientoMes(g, categoria, pagado), datos)
+    : lineaGasto(g, detalle, (pagado) => editorReglaMes(g, datos, pagado), datos);
 }

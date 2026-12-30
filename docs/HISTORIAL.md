@@ -4,6 +4,21 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
+**Fase 33 — La ficha de editar y «solo este mes» en todo (v2.27) — en pruebas.** `?v=` 7.32.0. Pedida por Pau: una pantalla de edición más sencilla y visual sin perder funciones, y poder
+cambiar cualquier importe solo ese mes, también en las barras. Elegida entre dos maquetas («Ficha» y «Depósito») → la Ficha, con las barras de meses de la otra. Después pidió que un cargo de
+varias veces al mes pudiera tener un importe distinto cada vez. **Cambia la hoja** (`aplicarFase33()` y `aplicarFase33EnTodas()`), Apps Script y la app.
+- **La hoja:** Cálculo!S (el importe de una vez ese mes) deja de mirar el tipo y la frecuencia: vale para presupuestos, semanales y anuales. Excepciones!G «Importes» («13 + 12») guarda el de cada
+  vez, e Importe lleva la **media**: por las veces da la suma exacta, así que P = S × O y todo lo que cuelga de ella no se toca. Si alguien cambia Importe a mano y ya no es la media, manda Importe.
+- **Con importes distintos se guardan también las veces**, aunque sean las habituales: si mañana cambian, ese mes sigue como fue. Solo valen para un mes; si siempre fueran distintos, son dos reglas.
+- **«Desde <mes>» y «Todos los meses» quitan lo que ese mes tenía distinto** (`excepcion_mes: { habitual: true }` junto al cambio de precio): si no, taparía el precio nuevo. Un solo Deshacer.
+- **«Solo este mes», por defecto** (antes, «desde este mes»): si te equivocas, afecta a un mes. Las veces siguen sin «desde»: ese mes o todos.
+- **En Registros** ese mes es el de hoy, y «Desde» conserva la fecha libre. `registros` manda ahora las excepciones de cada regla, para pintar los meses sin pedirlos.
+- **La ficha** (`editor.js`): los editores de gastos, ingresos y ahorro comparten piezas. Sale de `app.js`, que baja unas 330 líneas.
+- **Fallo evitado:** en un semanal, cambiar el importe de un mes habría borrado las marcas de pagado de las semanas siguientes (se ajustaban a «1 vez»). Ahora solo se ajustan si cambian las veces.
+Probado en local con la v1 real: `aplicarFase33()` con «,» y «;», dos veces, con los mismos totales; `probarExcepciones()` 19/19 y todo ✅ (13 + 12; tres con céntimos; presupuesto; semanal; «desde» con
+excepción); `probarVeces()`, `probarPagos()`, `probarMes()`, `probarGuardarRegistro()`, `probarArrastre()`, `probarBandeja()` y `probarEmparejado()` en verde. La app nueva con el servidor anterior no se
+rompe: lo que aún no admite, lo dice.
+
 **Fase 32 — La app se actualiza sola (v2.26) — hecha.** Confirmada por Pau en el iPhone; el paso automático de una versión a otra se verá con el próximo cambio. `?v=` 7.31.0. GitHub Pages deja usar la página guardada hasta 10 minutos, así que tras cada cambio no se
 sabía qué versión se estaba probando. Aprobada por Pau. Solo cambia la app.
 - **`buscarVersion`**, al abrir y al volver de segundo plano: pide `index.html` a la red, mira su `?v=` y, si no es el que está en marcha, recarga. Ese `?v=` es el único número de versión.

@@ -9,7 +9,7 @@
   <title>Gastos por voz</title>
 
   <!-- Se ejecuta antes de pintar nada, para evitar un parpadeo del tema equivocado -->
-  <script src="tema.js?v=7.31.0"></script>
+  <script src="tema.js?v=7.32.0"></script>
 
   <!-- Instalable en la pantalla de inicio: se abre sin las barras de Safari -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap">
   <!-- ?v= obliga al navegador a descargar los archivos nuevos en cada versión -->
-  <link rel="stylesheet" href="styles.css?v=7.31.0">
+  <link rel="stylesheet" href="styles.css?v=7.32.0">
 </head>
 <body>
   <div class="manchas" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -269,7 +269,8 @@
   <dialog id="panel" class="panel" aria-labelledby="panel-titulo">
     <div id="panel-agarre" class="panel-agarre">
       <button id="panel-volver" class="icono-btn oculto" type="button" aria-label="Volver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
-      <div><h3 id="panel-titulo" tabindex="-1"></h3><p id="panel-sub"></p></div>
+      <div class="panel-textos"><h3 id="panel-titulo" tabindex="-1"></h3><p id="panel-sub"></p></div>
+      <div id="panel-nombre" class="panel-nombre"></div>
       <button class="icono-btn" type="button" aria-label="Cerrar" data-cerrar>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
@@ -447,9 +448,10 @@
     </button>
   </nav>
 
-  <script src="config.js?v=7.31.0"></script>
-  <script src="depositos.js?v=7.31.0"></script>
-  <script src="calendario.js?v=7.31.0"></script>
-  <script src="app.js?v=7.31.0"></script>
+  <script src="config.js?v=7.32.0"></script>
+  <script src="depositos.js?v=7.32.0"></script>
+  <script src="calendario.js?v=7.32.0"></script>
+  <script src="editor.js?v=7.32.0"></script>
+  <script src="app.js?v=7.32.0"></script>
 </body>
 </html>

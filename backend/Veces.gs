@@ -56,17 +56,23 @@ function veces_(p) {
 
 /**
  * La respuesta de "registros" (listarRegistros, v1, lee 13 columnas) con las veces de cada recurrente: un número en los
- * mensuales que no son presupuesto y null en el resto. Lo llama ACCIONES_ (Api.gs).
+ * mensuales que no son presupuesto y null en el resto. Fase 33: y con sus excepciones, [{ mes, veces, importe, importes }], para que el
+ * editor sepa qué meses van distintos sin pedir cada uno. Lo llama ACCIONES_ (Api.gs).
  */
 function conVeces_(r) {
   if (!r || r.ok === false || !r.recurrentes) return r;
   const rec = libro_().getSheetByName('Recurrentes');
   const veces = {};
+  const dias = {};
   if (rec.getLastRow() > 1 && rec.getLastColumn() >= VEC_COL_) {
-    rec.getRange(2, 1, rec.getLastRow() - 1, VEC_COL_).getValues().forEach((f) => { veces[String(f[0])] = f[VEC_COL_ - 1]; });
+    rec.getRange(2, 1, rec.getLastRow() - 1, VEC_COL_).getValues().forEach((f) => { veces[String(f[0])] = f[VEC_COL_ - 1]; dias[String(f[0])] = f[COL.DIA - 1]; });   // COL, v1
   }
+  const excepciones = leerExcepciones_(libro_());   // Excepciones.gs
   r.recurrentes.forEach((x) => {
     x.veces = x.frecuencia === 'mensual' && x.tipo !== 'presupuesto' ? vecesDe_(veces[x.id]) : null;
+    x.dia = Number(dias[x.id]) || null;   // el del cobro, si no es el de su inicio
+    x.excepciones = excepciones.filter((e) => e.regla === x.id)
+      .map((e) => ({ mes: e.mes, veces: e.veces, importe: e.importe == null ? null : redondear2_(e.importe), importes: e.importes }));   // Mes.gs
   });
   return r;
 }
