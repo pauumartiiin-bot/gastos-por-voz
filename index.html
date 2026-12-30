@@ -9,7 +9,13 @@
   <title>Gastos por voz</title>
 
   <!-- Se ejecuta antes de pintar nada, para evitar un parpadeo del tema equivocado -->
-  <script src="tema.js?v=7.32.0"></script>
+  <script src="tema.js?v=7.34.0"></script>
+
+  <!-- Los datos se piden ya, mientras se descarga lo demás -->
+  <link rel="preconnect" href="https://script.google.com" crossorigin>
+  <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+  <script src="config.js?v=7.34.0"></script>
+  <script src="datos.js?v=7.34.0"></script>
 
   <!-- Instalable en la pantalla de inicio: se abre sin las barras de Safari -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -24,9 +30,23 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap">
   <!-- ?v= obliga al navegador a descargar los archivos nuevos en cada versión -->
-  <link rel="stylesheet" href="styles.css?v=7.32.0">
+  <link rel="stylesheet" href="styles.css?v=7.34.0">
 </head>
 <body>
+  <!-- Pantalla de carga: está desde el primer instante y la quita app.js cuando hay datos que ver -->
+  <div id="carga" class="carga" role="status">
+    <div class="carga-agua" aria-hidden="true">
+      <svg viewBox="0 0 800 400" preserveAspectRatio="none"><path d="M0 60C100 20 200 20 300 50S500 90 600 55S750 20 800 45V400H0Z"/></svg>
+      <svg viewBox="0 0 800 400" preserveAspectRatio="none"><path d="M0 40C90 80 210 80 300 45S480 10 600 45S740 80 800 50V400H0Z"/></svg>
+      <svg viewBox="0 0 800 400" preserveAspectRatio="none"><path d="M0 50C120 15 200 25 320 52S520 80 620 48S760 22 800 40V400H0Z"/></svg>
+    </div>
+    <div class="carga-marca">
+      <img src="icons/icono-192.png" alt="" width="104" height="104">
+      <strong>Gastos</strong>
+      <p id="carga-texto"></p>
+    </div>
+  </div>
+
   <div class="manchas" aria-hidden="true"><i></i><i></i><i></i></div>
 
   <main class="app">
@@ -199,31 +219,21 @@
     <section id="vista-registros" class="oculto sin-datos">
       <p id="estado-registros" class="estado" role="status" aria-live="polite"></p>
 
-      <section class="seccion" aria-labelledby="titulo-recurrentes">
-        <h2 id="titulo-recurrentes" class="titulo-seccion">Recurrentes</h2>
-        <div id="lista-recurrentes" class="lista">
-          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
-          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
-          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
-        </div>
-      </section>
-
-      <section class="seccion" aria-labelledby="titulo-movimientos">
-        <h2 id="titulo-movimientos" class="titulo-seccion">Últimos gastos</h2>
-        <div id="lista-movimientos" class="lista">
-          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
-          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
-          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
-        </div>
-      </section>
-
-      <section class="seccion" aria-labelledby="titulo-ingresos">
-        <h2 id="titulo-ingresos" class="titulo-seccion">Ingresos</h2>
-        <div id="lista-ingresos" class="lista">
-          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
-          <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
-        </div>
-      </section>
+      <div class="registros-titulo">
+        <h2>Registros</h2>
+        <button id="abrir-ajustes" class="icono-btn" type="button" aria-label="Ajustes" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+      </div>
+      <div class="buscador" role="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <input id="buscar" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Busca «súper», 12,60 o noviembre" aria-label="Buscar en los registros" aria-controls="registros-lista">
+        <button id="buscar-borrar" class="oculto" type="button" aria-label="Borrar la búsqueda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <!-- Tres cajones o, al buscar, los resultados: lo pinta registros.js -->
+      <div id="registros-lista" class="registros-lista" aria-live="polite">
+        <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
+        <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
+        <div class="hueco hueco-tarjeta" aria-hidden="true"></div>
+      </div>
 
       <!-- Por revisar, cuando está al día (fase 30): app.js lo cambia de sitio -->
       <div id="bandeja-registros">
@@ -240,13 +250,6 @@
             </details>
           </div>
         </details>
-      </div>
-
-      <div class="tarjeta" aria-label="Ajustes">
-        <h2>Ajustes</h2>
-        <label class="ajuste" for="modo-pruebas">Modo pruebas <input type="checkbox" id="modo-pruebas"></label>
-        <button id="borrar-token" class="enlace" type="button">Borrar el token de este dispositivo</button>
-        <p id="version" class="vacio"></p>
       </div>
     </section>
   </main>
@@ -276,6 +279,20 @@
       </button>
     </div>
     <div id="panel-cuerpo"></div>
+  </dialog>
+
+  <!-- Ajustes: se abren desde «Registros» -->
+  <dialog id="ajustes" class="panel" aria-labelledby="ajustes-titulo">
+    <div id="ajustes-agarre" class="panel-agarre">
+      <div><h3 id="ajustes-titulo" tabindex="-1">Ajustes</h3><p id="version"></p></div>
+      <button class="icono-btn" type="button" aria-label="Cerrar" data-cerrar>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="lista-filas">
+      <label class="fila-dato" for="modo-pruebas"><span>Modo pruebas</span><input type="checkbox" id="modo-pruebas"></label>
+      <div class="fila-dato"><button id="borrar-token" class="enlace" type="button">Borrar el token de este dispositivo</button></div>
+    </div>
   </dialog>
 
   <!-- Añadir (fase 30): dictar o escribir un gasto, un ingreso o una categoría. Lo abre el botón central de la barra -->
@@ -448,10 +465,10 @@
     </button>
   </nav>
 
-  <script src="config.js?v=7.32.0"></script>
-  <script src="depositos.js?v=7.32.0"></script>
-  <script src="calendario.js?v=7.32.0"></script>
-  <script src="editor.js?v=7.32.0"></script>
-  <script src="app.js?v=7.32.0"></script>
+  <script src="depositos.js?v=7.34.0"></script>
+  <script src="calendario.js?v=7.34.0"></script>
+  <script src="editor.js?v=7.34.0"></script>
+  <script src="registros.js?v=7.34.0"></script>
+  <script src="app.js?v=7.34.0"></script>
 </body>
 </html>

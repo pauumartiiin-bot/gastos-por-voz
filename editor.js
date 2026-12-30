@@ -29,7 +29,11 @@ function campoImporte({ id, valor, paso, que, clase, alCambiar }) {
   input.inputMode = 'decimal';
   input.autocomplete = 'off';
   input.setAttribute('aria-label', que + ', en euros');
-  const ancho = () => { if (clase === 'cifra') input.style.width = Math.max(1.2, input.value.length * 0.98) + 'ch'; };
+  const ancho = () => {
+    if (clase !== 'cifra') return;
+    input.style.width = Math.max(1.2, input.value.length * 0.98) + 'ch';
+    input.style.fontSize = input.value.length > 6 ? '40px' : '';   // «1234,56» no cabría entre los dos botones
+  };
   ancho();
   input.addEventListener('focus', () => input.select());
   input.addEventListener('input', () => {
@@ -123,12 +127,12 @@ function pieFicha(texto, guardar) {
 
 // La cabecera del panel, con el icono y el nombre para cambiarlo ahí mismo. Devuelve cómo cambiar el icono.
 function cabeceraFicha({ nombre, aspecto, alCambiar }) {
-  const emblema = crear('span');
-  const ponerIcono = ({ icono, tono }, inicial) => {
-    emblema.className = 'emblema tono-' + tono;
-    emblema.replaceChildren(icono ? trazoSvg(ICONOS_DEPOSITO[icono], '0 0 24 24') : crear('b', null, inicial));
+  let icono = emblema(aspecto, nombre[0]);
+  const ponerIcono = (otro, inicial) => {
+    const nuevo = emblema(otro, inicial);
+    icono.replaceWith(nuevo);
+    icono = nuevo;
   };
-  ponerIcono(aspecto, nombre[0]);
   const input = entrada('text', nombre);
   input.id = 'ficha-nombre';
   input.maxLength = 60;
@@ -144,7 +148,7 @@ function cabeceraFicha({ nombre, aspecto, alCambiar }) {
   linea.append(input, trazoSvg('M12 20h9M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z', '0 0 24 24'));
   const texto = crear('label');
   texto.append(linea, crear('small', null, $('panel-sub').textContent));
-  $('panel-nombre').replaceChildren(emblema, texto);
+  $('panel-nombre').replaceChildren(icono, texto);
   $('panel').classList.add('con-ficha');
   return ponerIcono;
 }
@@ -300,7 +304,7 @@ function editorRegistro(r, hoja, donde = {}, pagado = null) {
     return b.ambito === 'solo' ? 'Guardar solo en ' + mes : b.ambito === 'siempre' ? 'Guardar en todos los meses'
       : 'Guardar desde ' + (donde.libre || !mes ? 'el ' + fechaCorta(b.desde) : mes);
   }, async () => {
-    const x = await api('guardar_registro', parametros());
+    const x = await apiConLecturas('guardar_registro', parametros());
     if (x.aviso) x.desc += ' · ' + x.aviso;   // un arrastre que puede haber cambiado (fase 22)
     return x;
   });
@@ -339,9 +343,9 @@ function editorRegistro(r, hoja, donde = {}, pagado = null) {
 
   const partes = [zonaCifra, zonaAmbito, zonaFilas, nota];
   if (exc) partes.unshift(avisoExcepcion('Cambio solo de ' + mes + '. Normalmente ' + texto(r.importe, conVeces ? habituales : 1),
-    () => api('guardar_registro', { hoja, id: r.id, excepcion_mes: { etiqueta: donde.etiqueta, habitual: true } })));
+    () => apiConLecturas('guardar_registro', { hoja, id: r.id, excepcion_mes: { etiqueta: donde.etiqueta, habitual: true } })));
   const eliminar = botonEliminar(async () => {
-    const x = await api('eliminar', { hoja, id: r.id });
+    const x = await apiConLecturas('eliminar', { hoja, id: r.id });
     if (x.aviso) x.desc += ' · ' + x.aviso;
     return x;
   });
@@ -349,7 +353,7 @@ function editorRegistro(r, hoja, donde = {}, pagado = null) {
     const fin = campoFecha('ficha-baja', registros.hoy);
     const baja = crear('button', 'btn-borde', 'Dar de baja');
     baja.type = 'button';
-    dosToques(baja, () => ejecutarEditor(baja, 'Dando de baja…', () => api('baja', { id: r.id, fecha_fin: fin.value })));
+    dosToques(baja, () => ejecutarEditor(baja, 'Dando de baja…', () => apiConLecturas('baja', { id: r.id, fecha_fin: fin.value })));
     const botones = crear('div', 'fila');
     botones.append(baja, eliminar);
     partes.push(masOpciones('Dar de baja o eliminar', listaFilas([filaDato('Último día', fin)]), botones));
@@ -464,7 +468,7 @@ function editorSencillo({ nombre, aspecto, importe, filas, notas = [], guardar, 
 
 // De una nómina no se cambia el mes; de un arrastre, nada (se corrige con «Recalcular»). El tipo, nunca. (Fase 18.3)
 function editorIngreso(i) {
-  const eliminar = () => api('borrar_ingreso', { id: i.id });
+  const eliminar = () => apiConLecturas('borrar_ingreso', { id: i.id });
   if (i.tipo === 'arrastre') {
     const editor = crear('div', 'editor');
     editor.append(crear('p', 'aviso', 'El arrastre no se edita: se corrige con «Recalcular» en «Inicio» (toca el Ingreso del mes).'), botonEliminar(eliminar));
@@ -472,7 +476,7 @@ function editorIngreso(i) {
   }
   const esNomina = i.tipo === 'nómina';
   return editorSencillo({
-    nombre: i.concepto, importe: i.importe, aspecto: { icono: 'banco', tono: 1 },
+    nombre: i.concepto, importe: i.importe, aspecto: { icono: 'entra', tono: 1 },
     filas: [
       { titulo: 'Día en que entra', clave: 'fecha', valor: i.fecha, control: campoFecha('ficha-fecha', i.fecha) },
       esNomina ? { titulo: 'Mes', control: crear('span', null, partirEtiqueta(i.mes)[0]) }
@@ -481,7 +485,7 @@ function editorIngreso(i) {
     ],
     notas: esNomina ? ['Cambiar la fecha mueve el inicio del mes: algún gasto puntual puede pasar de un mes a otro. Para cambiar de mes, bórrala y vuelve a apuntarla.'] : [],
     guardar: async (cambios) => {
-      const x = await api('editar_ingreso', { id: i.id, ...cambios });
+      const x = await apiConLecturas('editar_ingreso', { id: i.id, ...cambios });
       if (x.aviso) x.desc += ' · ' + x.aviso;
       return x;
     },
@@ -504,7 +508,7 @@ function editorAhorro(m) {
   filas.push({ titulo: 'Tipo', control: crear('span', null, NOMBRES_AHORRO[m.tipo] || m.tipo) });
   return editorSencillo({
     nombre: m.concepto, importe: m.importe, aspecto: { icono: 'hucha', tono: 3 }, filas, notas,
-    guardar: (cambios) => api('editar_ahorro', { ...suyo, ...cambios }),
-    eliminar: () => api('borrar_ahorro', suyo)
+    guardar: (cambios) => apiConLecturas('editar_ahorro', { ...suyo, ...cambios }),
+    eliminar: () => apiConLecturas('borrar_ahorro', suyo)
   });
 }

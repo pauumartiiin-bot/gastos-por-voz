@@ -15,7 +15,8 @@ const ICONOS_DEPOSITO = {
   casa: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM9 21v-7h6v7',
   regalo: 'M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8S11 3 8 3a2.5 2.5 0 0 0 0 5M12 8s1-5 4-5a2.5 2.5 0 0 1 0 5',
   formas: 'M8.3 10a.7.7 0 0 1-.626-1.08L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1zM3 14h7v7H3zM14 17.5a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0',
-  hucha: 'M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2zM2 9v1c0 1.1.9 2 2 2h1M16 11h.01'
+  hucha: 'M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2zM2 9v1c0 1.1.9 2 2 2h1M16 11h.01',
+  entra: 'M12 3v14M6 11l6 6 6-6M4 21h16'
 };
 
 // Por el nombre, sin tildes. Una categoría que no encaje lleva su inicial (icono null) y un tono fijo que sale de su nombre.
@@ -30,6 +31,13 @@ function aspectoDeposito(nombre) {
   const n = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const c = CATALOGO_DEPOSITOS.find(([patron]) => patron.test(n));
   return c ? { icono: c[1], tono: c[2] } : { icono: null, tono: [...n].reduce((s, x) => s + x.charCodeAt(0), 0) % 9 };
+}
+
+// El icono en su cuadro de color, o la inicial si la categoría no tiene icono.
+function emblema({ icono, tono }, inicial, clase = '') {
+  const e = crear('span', ('emblema tono-' + tono + ' ' + clase).trim());
+  e.append(icono ? trazoSvg(ICONOS_DEPOSITO[icono], '0 0 24 24') : crear('b', null, inicial));
+  return e;
 }
 
 function trazoSvg(d, viewBox, clase) {

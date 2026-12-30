@@ -54,7 +54,7 @@ Petición: un único `doPost` (en `backend/Api.gs`) que enruta por `accion`. Cue
 | `guardar` | `interpretacion`, `frase` | `guardar` | `hoja`, `id`, `datos` |
 | `deshacer` | — | `deshacer` (vía `deshacerTodo_`, fase 28: también la marca de Pagos de un cargo del banco) | `desc` |
 | `transcribir` | `audio`, `mime`, `modelo?`, `vocabulario?` | `transcribir_` | `texto`, `modelo`, `vocabulario`, `ms_vocabulario`, `ms_groq`, `prob_sin_voz` |
-| `registros` | — | `listarRegistros` + `conVeces_` (fase 17) | `recurrentes` (con `veces`: número en los mensuales que no son presupuesto, si no `null`; `dia`, y desde la fase 33 `excepciones`: `[{ mes, veces, importe, importes }]`), `movimientos`, `categorias`, `hoy` |
+| `registros` | — | `listarRegistros` + `conVeces_` (fase 17) | `recurrentes` (con `veces`: número en los mensuales que no son presupuesto, si no `null`; `dia`, y desde la fase 33 `excepciones`: `[{ mes, veces, importe, importes }]`), `movimientos` (todos, fase 34), `categorias`, `hoy` |
 | `editar` | `hoja`, `id`, `cambios` | `editarRegistro` | `desc` |
 | `baja` | `id`, `fecha_fin` | `darDeBaja` | `desc` |
 | `eliminar` | `hoja`, `id` | `eliminarRegistro` (vía `eliminarConAviso_`, fase 22) | `desc`, `aviso` (arrastre que puede haber cambiado, o `null`) |
@@ -62,7 +62,7 @@ Petición: un único `doPost` (en `backend/Api.gs`) que enruta por `accion`. Cue
 | `categoria` | `nombre`, `descripcion` | `crearCategoria_` (nuevo, `backend/Categorias.gs`) con `libro_`, `conBloqueo_`, `normalizar` y `apuntarDeshacer_` | `nombre`, `desc`, `huecos_libres` (detalle en «Fase 7b») |
 | `renombrar` | `hoja` (`Recurrentes` \| `Movimientos`), `id`, `concepto` | `renombrar_` (nuevo, `backend/Renombrar.gs`) con `libro_`, `conBloqueo_`, `buscarFilaPorId_`, `COL`/`COLM` y `apuntarDeshacer_` | `id`, `concepto`, `desc` (detalle en «Fase 8») |
 | `pagar` | `etiqueta`, `id` (regla R…, «R011#2» para una vez de una regla de varias — fase 17 —, o gasto puntual M…), `pagado` (`true` \| `false`) | `pagar_` (nuevo, `backend/Pagos.gs`) con `libro_`, `conBloqueo_`, `buscarFilaPorId_`, `COL` y `COLM` | `etiqueta`, `id`, `pagado`, `pagado_el` (detalle en «Fase 8» y «Fase 11») |
-| `ingresos` | — | `ingresos_` (nuevo, `backend/Ingresos.gs`) con `libro_` y `normalizar` | `hoy`, `meses` (`etiqueta`, `inicio`, `previsto`, `previsto_comisiones`, `nomina`, `periodo_inicio`, `periodo_fin`), `ingresos` (últimos 20) (detalle en «Fase 9», «Fase 13» y «Fase 14») |
+| `ingresos` | — | `ingresos_` (nuevo, `backend/Ingresos.gs`) con `libro_` y `normalizar` | `hoy`, `meses` (`etiqueta`, `inicio`, `previsto`, `previsto_comisiones`, `nomina`, `periodo_inicio`, `periodo_fin`), `ingresos` (todos, fase 34) (detalle en «Fase 9», «Fase 13» y «Fase 14») |
 | `ingreso` | `tipo` (no `arrastre`), `importe`, `fecha`, `mes`, `concepto?` | `apuntarIngreso_` (nuevo) con `conBloqueo_`, `siguienteId_`, `escribirFila_`, `fechaSerial_`, `ahoraSerial_` y `apuntarDeshacer_` | `id`, `desc`, `ingreso`, `arrastre` (`{ id, importe, desde, concepto }` o `null`), `motivo_arrastre` (fase 15) |
 | `borrar_ingreso` | `id` | `borrarIngreso_` (nuevo) con `conBloqueo_`, `buscarFilaPorId_`, `aJSON_` y `apuntarDeshacer_` | `id`, `desc`, `arrastre_borrado` (fase 15) |
 | `previsto` | `etiqueta`, `tipo` (`nómina` \| `comisiones`), `importe` (≥ 0; 0 lo quita), `siguientes?` (solo nómina: también los meses de después) | `previsto_` (nuevo, `backend/Previstos.gs`) con `libro_`, `conBloqueo_` y `mes_` | `etiqueta`, `tipo`, `anterior`, `importe`, `meses_cambiados`, `mes` (el mes ya recalculado; detalle en «Fase 14») |
@@ -79,6 +79,8 @@ Petición: un único `doPost` (en `backend/Api.gs`) que enruta por `accion`. Cue
 | `banco_cargos` | `id` | `cargosParaBanco_` | `cargos` (`clave`, `concepto`, `mes`, `importe`, `pagado`, `ajusta`): los de su mes sin movimiento |
 | `banco_resolver` | `id`, `que`: `gasto` (`concepto`, `categoria`) \| `fijo` (`clave`) \| `apuntado` (`enlace?`) \| `ignorar` \| `reabrir` (solo lo que resolvió la app) | `resolverBanco_`: `guardar` (v1), `pagar_`, `guardarRegistro_`, con un solo Deshacer | `desc`, `aviso` |
 
+- `con` (fase 35), en cualquier acción: `[{ accion, ...parámetros }]`, hasta 3 lecturas (`mes`, `ahorros`, `registros`, `ingresos`, `banco`) que se hacen después de ella. Llegan
+  en `con`, en el mismo orden y cada una con su `ok`. Si la acción falla, no se lee nada.
 - En `dictar` con `corrige`, lo dictado es el cambio pedido y `frase` es la frase original (así lo espera `interpretar`).
 - `ms_interpretar` incluye leer el contexto de la hoja + Haiku + validación.
 - Fase 13: en `mes`, los `movimientos` son los del **periodo** del mes (Resumen E2:E3, de Meses E:F), no los del mes
@@ -120,9 +122,11 @@ Reglas:
 index.html              página: token, inicio, mes (calendario), ahorro, registros y ajustes; y dos paneles: añadir (dictar → vista previa → guardar / corregir, y nuevo gasto, ingreso o categoría) y el de los gastos y su editor
 styles.css              estilos; colores como variables CSS para tema claro y oscuro
 tema.js                 elige el tema antes de pintar (aparte por la CSP)
+datos.js                peticiones, adelantos y copia en el móvil de lo último que se vio (fase 35); va en la cabecera, antes que nada
 depositos.js            depósitos de «Inicio» (fases 29 y 30): icono y tono, orden (`gastos_orden_depositos`) y movimiento, en dos grupos; se carga antes que app.js
 calendario.js           «Mes» (fase 30): el calendario; usa la caché y las líneas de app.js
 editor.js               la ficha de editar (fase 33): un gasto, un recurrente, un ingreso o un ahorro; la abre `abrirEditor` (app.js)
+registros.js            «Registros» (fase 34): tres cajones y el buscador
 app.js                  lógica del cliente (tema, vistas, detección de silencio, llamadas a la API)
 config.js               URL del endpoint de Apps Script (no secreta)
 manifest.webmanifest    para instalarla como app (display: standalone)
@@ -168,6 +172,10 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
   burbuja, que son transparentes, va siempre el color de fondo.
 - **La ficha (fase 33, `editor.js`):** la cifra, grande; una línea por dato; dar de baja y eliminar, recogidos; y lo demás aparece cuando hace
   falta (a qué meses afecta, al cambiar el importe). El botón dice qué va a guardar. «Solo este mes», por defecto.
+- **Registros (fase 34):** cajones que se rellenan al abrirse y un buscador sobre todo lo apuntado. Los ajustes, en su panel (`#ajustes`).
+- **Que no se espere (fase 35).** Al abrir se ve la copia de la última vez (`gastos_copia`, borrada al cambiar el token y descartada si cambia la versión) y se actualiza por
+  detrás. Guardar cierra el panel ya; si falla, el editor vuelve con lo escrito. Una acción que cambia datos se llama con `apiConLecturas`, y después `refrescarTodo()`.
+  La pantalla de carga (`#carga`) está en el HTML desde el primer instante y la quita `quitarCarga`.
 - **Diseño «agua y cristal» (fase 25).** Lo que flota es de cristal (panel de cifras, primera tarjeta, barra y avisos) y lo que
   se pulsa tiene relieve. El agua de la cabecera es un dato (`nivelar()` en `app.js`): en «Inicio», restante / ingreso (en negativo,
   sin agua); en «Ahorro», el progreso del objetivo (sin objetivo, un nivel fijo).
@@ -191,7 +199,7 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
   deshace la última acción). Se oculta a los 8 s (`MS_NOTIFICACION`) o al deslizarla hacia abajo (fase 18.1).
 
 ## Estado actual
-Versión 2.27 (fase 33, la ficha de editar), en pruebas: falta `aplicarFase33` y los `.gs` nuevos en Apps Script. La 2.22 (fase 28, «Por revisar») sigue en pruebas.
+Versión 2.29 (fases 34 y 35, Registros y velocidad), en pruebas: faltan los `.gs` nuevos en Apps Script (sin migración). La 2.22 (fase 28, «Por revisar») sigue en pruebas.
 Falta la fase 28 con el banco real, y medir cuánto tarda en salir una compra (fase 27).
 Las decisiones y las pruebas de cada fase están en `docs/HISTORIAL.md`: cuando aquí pone «Fase N», es allí. Antes de cambiar
 una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la versión y lo pendiente.
@@ -199,7 +207,7 @@ una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la ver
 ## Forma de trabajar
 - Antes de escribir código, presentar un plan breve y esperar confirmación.
 - Commits pequeños con mensajes en español que digan qué y por qué.
-- Cada cambio en `app.js`, `editor.js`, `calendario.js`, `depositos.js`, `config.js`, `tema.js` o `styles.css` sube su `?v=` en `index.html` (evita la caché de iOS). Todos con el
+- Cada cambio en `app.js`, `datos.js`, `registros.js`, `editor.js`, `calendario.js`, `depositos.js`, `config.js`, `tema.js` o `styles.css` sube su `?v=` en `index.html` (evita la caché de iOS). Todos con el
   mismo número: es la versión que la app enseña en Ajustes y la que compara para actualizarse sola (`buscarVersion`, fase 32).
 - Al terminar una tarea, explicar qué se ha hecho y cómo probarlo.
 - Si el cambio toca la interfaz (GitHub Pages sirve `main`), abrir y fusionar el PR **antes** de pasar las pruebas
