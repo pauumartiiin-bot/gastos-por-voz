@@ -4,7 +4,11 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
-**Arreglo de la fase 31: el fondo se movía con el teclado abierto (v2.25.2) — falta confirmarlo en el iPhone.** `?v=` 7.30.2. Visto por Pau al editar un ahorro: con el teclado
+**Ajuste de la fase 31: fondo opaco detrás del teclado (v2.25.3) — falta confirmarlo en el iPhone.** `?v=` 7.30.3. Pedido por Pau: el teclado de iOS y su burbuja (↑ ↓ ✓) son
+transparentes y dejaban ver la página entre el panel y las teclas. Solo CSS: el panel lleva un borde de abajo del color de fondo, tan alto como la pantalla, que sigue por detrás
+del teclado; y al escribir en la página, sin panel (el token y los formularios de Ahorro), `body::after` hace lo mismo. Solo mientras hay teclado (`con-teclado`).
+
+**Arreglo de la fase 31: el fondo se movía con el teclado abierto (v2.25.2) — hecho.** Confirmado por Pau en el iPhone. `?v=` 7.30.2. Visto por Pau al editar un ahorro: con el teclado
 fuera, al deslizar dentro del panel se deslizaba la página de detrás.
 - **Por qué:** iOS pone el teclado encima de la página sin encogerla, así que el panel quedaba medio tapado, y deja arrastrarlo todo para llegar a lo de abajo; ahí no vale
   `overflow: hidden`.
@@ -15,7 +19,7 @@ fuera, al deslizar dentro del panel se deslizaba la página de detrás.
   sigue siendo el del navegador.
 Lección: la prueba medía el resultado en Chromium, que no tiene ese comportamiento. Ahora mide la causa (cuántos gestos se le dejan al navegador), que vale igual en los dos.
 
-**Fase 31 — Un solo panel para editar (v2.25) — hecha.** Confirmada por Pau en el iPhone, salvo lo del teclado (arriba). `?v=` 7.30.0. Lo que quedaba del plan de la 30: en Registros, Ahorro y «Por revisar» el editor se
+**Fase 31 — Un solo panel para editar (v2.25) — hecha.** Confirmada por Pau en el iPhone. `?v=` 7.30.0. Lo que quedaba del plan de la 30: en Registros, Ahorro y «Por revisar» el editor se
 abría dentro de la lista y empujaba lo demás. Ahora sube en el mismo panel que en Inicio y Mes. Solo cambia la app; los campos y las reglas de cada editor son los mismos.
 - **Un solo camino:** `abrirEditor` (título, subtítulo, editor y a dónde vuelve) y `ejecutarEditor` (avisa dentro del panel, llama al servidor, cierra, Deshacer y recarga).
   Sustituyen a los tres que había (`destinoRegistros`, `destinoMes` y `accionAhorro`) y a las variables que recordaban qué tarjeta estaba abierta.
