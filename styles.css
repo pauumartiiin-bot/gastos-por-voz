@@ -707,8 +707,7 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
   box-shadow: var(--sombra-tarjeta);
 }
 .deposito.entero { grid-column: 1 / -1; }
-.deposito.pasado .deposito-cuerpo { background: var(--agua-delante); }
-.deposito.pasado .agua { visibility: hidden; }   /* sin borde de ola: te has pasado */
+.deposito.pasado .deposito-cuerpo { box-shadow: inset 0 0 0 2px var(--ahorro-delante), var(--sombra-tarjeta); }
 .deposito-boton {
   width: 100%;
   min-height: 138px;
@@ -729,13 +728,17 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 /* La cifra crece con el ancho del depósito */
 .deposito-pie strong { display: block; font-size: clamp(24px, 9cqw, 32px); font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .deposito-nota { display: block; font-size: 13px; }
-.deposito.pasado .deposito-nota { font-weight: 700; color: var(--error); }
-[data-tema="oscuro"] .deposito.pasado .deposito-nota { color: #FFD3DC; }
+.deposito-pie small { margin-left: 2px; font-size: 14px; font-weight: 600; letter-spacing: 0; }
+.deposito.pasado .deposito-pie strong { color: var(--error); }
 
 /* El agua: dos olas, la de atrás un poco más alta */
 .deposito .agua { position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: var(--nivel-deposito); }
 .deposito .agua svg { position: absolute; left: 0; bottom: 0; width: 100%; height: calc(100% + 8px); fill: var(--agua-delante); }
 .deposito .agua svg:first-child { height: calc(100% + 18px); fill: var(--agua-atras); }
+/* Un presupuesto se vacía a la vista; sin nada, tampoco queda la ola */
+.se-vacia .agua { transition: height 1s cubic-bezier(0.3, 0.1, 0.2, 1); }
+.se-vacia .agua.primera { transition-delay: 0.5s; }
+.vacio-del-todo .agua { opacity: 0; transition: height 1s cubic-bezier(0.3, 0.1, 0.2, 1), opacity 0.2s 0.9s; }
 
 /* Tonos (depositos.js): tres lavandas. No se mezclan con el fondo oscuro, que los volvería grises: tienen los suyos. */
 .tono-0, .tono-3, .tono-6 { --tono: #CFC8F8; }
@@ -830,7 +833,7 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 .solo-lector { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 /* Con «Reducir movimiento» no tiemblan: se marcan con un borde */
 @media (prefers-reduced-motion: reduce) {
-  .deposito-cuerpo, .mando-mover, .barra { transition: none; }
+  .deposito-cuerpo, .mando-mover, .barra, .se-vacia .agua { transition: none; }
   .moviendo:not(.parando) .deposito:not(.cogido) .deposito-cuerpo { animation: none; outline: 2px dashed var(--primario); outline-offset: -2px; }
 }
 
