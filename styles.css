@@ -1167,7 +1167,8 @@ details[open] > summary > .cajon-flecha { margin-top: 5px; transform: rotate(225
 .carga-agua svg:nth-child(2) { top: -15px; fill: var(--ola-2); animation-duration: 6s; }
 @keyframes mece { from { transform: translateX(-12%); } to { transform: translateX(12%); } }
 .carga-marca { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; }
-.carga-marca img { border-radius: 28px; box-shadow: 0 18px 40px -16px rgba(30, 10, 70, 0.6); }
+.carga-icono { width: 104px; height: 104px; background: url(icons/icono-claro.svg) center / cover; border-radius: 28px; box-shadow: 0 18px 40px -16px rgba(30, 10, 70, 0.6); }
+[data-tema="oscuro"] .carga-icono { background-image: url(icons/icono-oscuro.svg); }
 .carga-marca strong { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; }
 .carga-marca p { min-height: 22px; margin: -6px 0 0; font-size: 15px; }
 @media (prefers-reduced-motion: reduce) { .carga-agua, .carga-agua svg { animation: none; } .carga-agua { transform: translateY(40%); } }

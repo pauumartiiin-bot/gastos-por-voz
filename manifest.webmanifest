@@ -9,7 +9,7 @@
   "theme_color": "#F8F7FC",
   "lang": "es",
   "icons": [
-    { "src": "icons/icono-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icono-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "icons/icono-192-claro.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icono-512-claro.png", "sizes": "512x512", "type": "image/png" }
   ]
 }

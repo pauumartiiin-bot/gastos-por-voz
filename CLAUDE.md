@@ -130,7 +130,7 @@ registros.js            «Registros» (fase 34): tres cajones y el buscador
 app.js                  lógica del cliente (tema, vistas, detección de silencio, llamadas a la API)
 config.js               URL del endpoint de Apps Script (no secreta)
 manifest.webmanifest    para instalarla como app (display: standalone)
-icons/                  icono.svg (fuente) y PNG 180/192/512 generados a partir de él
+icons/                  icono-claro.svg e icono-oscuro.svg (fuentes) y los PNG generados a partir de ellos (180 de los dos; 192 y 512, del claro, para el manifiesto)
 backend/Api.gs          doPost (enrutador) y clasificación de errores; se copia a mano a Apps Script
 backend/Transcribir.gs  transcribir_() con Groq; se copia a mano a Apps Script
 backend/Vocabulario.gs  vocabulario de la hoja para Whisper (con caché); se copia a mano a Apps Script
@@ -189,8 +189,8 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
   escriben colores sueltos en el HTML ni en el JS.
 - Tema: por defecto el del sistema; el botón luna/sol lo fija y se guarda en `localStorage` (`gastos_tema`).
 - Estilo: botón de grabar con relieve en un aro de cristal, importe y barras con degradado principal → acento. Tipografía Manrope (Google Fonts) con la del sistema como respaldo.
-- Icono: "euro que suena" en vino con degradado y onda lavanda. iOS exige PNG cuadrado sin esquinas
-  (aplica su propia máscara); el `€` va dibujado como trazos para no depender de una fuente.
+- Icono (fase 40): una cartera transparente con agua dentro, en claro y en oscuro. iOS exige PNG cuadrado sin esquinas (aplica su propia máscara) y lo copia al añadir la app a la pantalla de inicio: `aplicarTema`
+  deja puesto el del tema que se ve en ese momento. Después ya no cambia solo.
 - Silencio: solo lo filtra el servidor (`no_speech_prob`). El medidor de volumen del cliente (Web Audio, `UMBRAL_VOZ`)
   se quitó en la 7b.4 porque en iOS degradaba la grabación; las barras de nivel solo ondean mientras graba (CSS).
 - Modo pruebas (interruptor en Ajustes, `gastos_pruebas`): muestra modelo, vocabulario,
@@ -200,7 +200,7 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
   deshace la última acción). Se oculta a los 8 s (`MS_NOTIFICACION`) o al deslizarla hacia abajo (fase 18.1).
 
 ## Estado actual
-Versión 2.32 (fase 39, los presupuestos se vacían), en pruebas en el iPhone. La fase 28 («Por revisar») ya funciona con el banco real: un pago con tarjeta sale en la lectura de esa misma tarde.
+Versión 2.33 (fase 40, icono nuevo; y la 39, los presupuestos se vacían), en pruebas en el iPhone. La fase 28 («Por revisar») ya funciona con el banco real: un pago con tarjeta sale en la lectura de esa misma tarde.
 En pruebas, la fase 38 (solo servidor): el mismo pago ya no entra dos veces cuando el banco le cambia el texto.
 Las decisiones y las pruebas de cada fase están en `docs/HISTORIAL.md`: cuando aquí pone «Fase N», es allí. Antes de cambiar
 una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la versión y lo pendiente.

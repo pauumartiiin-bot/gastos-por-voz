@@ -4,6 +4,13 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
+**Fase 40 — Icono nuevo: una cartera con agua (v2.33) — en pruebas en el iPhone.** `?v=` 7.38.0. Solo la app. Elegido con maquetas a tamaño real: cuatro iconos con el euro, cuatro logos, cinco en estilos distintos y seis carteras → «Llena», la
+cartera transparente en la que se ve cuánta agua queda.
+- **Claro u oscuro:** Pau pidió que el icono siga al tema de la app. No he encontrado ninguna forma documentada de que iOS lo cambie en una app web (la especificación del manifiesto tiene `color_scheme_dark`; en WebKit consta como petición abierta,
+  y solo para colores). iOS copia el icono al añadir la app a la pantalla de inicio, así que `aplicarTema` deja puesto el del tema de ese momento. Sin comprobar en un iPhone que lo lea así.
+- **La pantalla de carga** sí cambia siempre: es CSS.
+- Para ver el icono nuevo hay que quitar la app de la pantalla de inicio y volver a añadirla (pide el token y pierde el orden de los depósitos).
+
 **Fase 39 — Los presupuestos se vacían (v2.32) — en pruebas en el iPhone.** `?v=` 7.37.0. Solo la app. Pedida por Pau, con maqueta.
 - **Antes**, en grande lo gastado y el agua subía. **Ahora**, en grande lo que queda («62,50 € quedan»), debajo «Gastado 137,50 € de 200,00 €», y el agua empieza arriba y baja. Dice lo mismo que el «Restante» de la cabecera.
 - **Si te pasas:** sin agua, la cifra en negativo y en rojo, y un borde rosa. Antes el depósito se llenaba entero.
