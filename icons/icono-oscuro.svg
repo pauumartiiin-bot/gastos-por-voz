@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <!-- Fuente del icono, en oscuro: una cartera transparente con agua dentro, como los depósitos de la app.
+       Cuadrado sin esquinas redondeadas: iOS aplica su propia máscara. -->
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#2B1B58"/><stop offset="1" stop-color="#0F0922"/></linearGradient>
+    <linearGradient id="agua" gradientUnits="userSpaceOnUse" x1="0" y1="78" x2="0" y2="128"><stop offset="0" stop-color="#A594F5"/><stop offset="1" stop-color="#7358CC"/></linearGradient>
+    <clipPath id="cartera"><rect x="28" y="36" width="104" height="92" rx="24"/></clipPath>
+  </defs>
+  <rect width="160" height="160" fill="url(#fondo)"/>
+  <g transform="translate(6.4 6.4) scale(.92)">
+    <g clip-path="url(#cartera)">
+      <rect width="160" height="160" fill="#4D3A8A"/>
+      <path d="M0 71C27 77 53 77 80 71S133 65 160 71V160H0Z" fill="#7E69D2"/>
+      <path d="M0 80C27 73 53 73 80 80S133 87 160 80V160H0Z" fill="url(#agua)"/>
+    </g>
+    <rect x="28" y="36" width="104" height="92" rx="24" fill="none" stroke="#C4B9FB" stroke-width="10"/>
+    <rect x="94" y="66" width="48" height="32" rx="16" fill="#F9B4CB"/>
+    <circle cx="110" cy="82" r="6" fill="#1A1036"/>
+  </g>
+</svg>

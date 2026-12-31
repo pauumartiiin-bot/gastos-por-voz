@@ -151,6 +151,8 @@ function pantallaInicial() {
 
 function aplicarTema(tema) {
   document.documentElement.dataset.tema = tema;
+  // iOS copia el icono al añadir la app a la pantalla de inicio y ya no lo cambia: que sea el del tema que se ve en ese momento.
+  $('icono-app').setAttribute('href', 'icons/icono-180-' + tema + '.png');
   $('tema').setAttribute('aria-label', tema === 'oscuro' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
   colorDeArriba();
 }
