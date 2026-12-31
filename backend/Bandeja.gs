@@ -87,34 +87,40 @@ function leerBandeja_(libro) {
   return h.getRange(2, 1, h.getLastRow() - 1, BDJ_COLUMNAS_.length).getValues().map((f, i) => {
     let propuesta = {};
     try { propuesta = JSON.parse(f[BDJ_COL_.PROPUESTA - 1] || '{}') || {}; } catch (err) { propuesta = {}; }
-    return { fila: i + 2, id: String(f[0]), fecha: textoFecha_(f[BDJ_COL_.FECHA - 1], zona), texto: String(f[BDJ_COL_.TEXTO - 1]),   // Mes.gs
+    return { fila: i + 2, id: String(f[0]), fecha: textoFecha_(f[BDJ_COL_.FECHA - 1], zona), texto: comercioBanco_(String(f[BDJ_COL_.TEXTO - 1])),   // Mes.gs, Banco.gs
              centimos: Math.round(Number(f[BDJ_COL_.IMPORTE - 1]) * 100), estado: String(f[BDJ_COL_.ESTADO - 1]),
              enlace: String(f[BDJ_COL_.ENLACE - 1]), propuesta: propuesta, por: String(f[BDJ_COL_.POR - 1]) };
   }).filter((f) => f.id);
 }
 
 /**
- * Añade los gastos que aún no están y devuelve cuántos. Dos lecturas traen los mismos movimientos: se cuentan los iguales (día,
- * importe y texto) del banco y de la hoja, y solo entra la diferencia. Así dos cafés idénticos el mismo día son dos filas, y
- * leerlos otra vez no añade ninguna. Los pendientes no entran hasta que el banco los confirma: pueden cambiar de fecha.
+ * Añade los gastos que aún no están y devuelve cuántos. Dos lecturas traen los mismos movimientos: se cuentan los del mismo día e
+ * importe del banco y de la hoja, y solo entra la diferencia. Así dos cafés idénticos el mismo día son dos filas, y leerlos otra vez
+ * no añade ninguna. El texto no cuenta, porque el banco lo cambia al asentar el pago: solo ayuda a elegir cuál es el que falta. Los pendientes no entran hasta que el banco los confirma: pueden cambiar de fecha.
  */
 function apuntarMovimientosBanco_(libro, movs, inicio) {
   return conBloqueo_(() => {   // v1
     const h = libro.getSheetByName(BDJ_HOJA_);
     if (!h) throw new Error('Falta la pestaña «Banco» (aplicarFase28).');
-    const clave = (x) => x.fecha + '|' + Math.abs(x.centimos) + '|' + x.texto;
-    const hay = {};
+    const clave = (x) => x.fecha + '|' + Math.abs(x.centimos);
+    const hay = {};   // día e importe → los textos que ya están
     let ultimo = 0;
     leerBandeja_(libro).forEach((f) => {
-      hay[clave(f)] = (hay[clave(f)] || 0) + 1;
+      (hay[clave(f)] = hay[clave(f)] || []).push(f.texto);
       ultimo = Math.max(ultimo, Number(f.id.slice(1)) || 0);
     });
-    const vistos = {};
+    const vienen = {};
+    movs.filter((m) => m.centimos < 0 && !m.pendiente && m.fecha >= inicio).forEach((m) => { (vienen[clave(m)] = vienen[clave(m)] || []).push(m); });
+    const faltan = [].concat(...Object.keys(vienen).map((k) => {
+      const estan = (hay[k] || []).slice();
+      const cuantos = vienen[k].length - estan.length;
+      if (cuantos <= 0) return [];
+      const conocido = (m) => { const i = estan.findIndex((t) => mismoComercio_(t, m.texto)); if (i >= 0) estan.splice(i, 1); return i >= 0; };   // Banco.gs
+      const otros = vienen[k].filter((m) => !conocido(m));
+      return otros.slice(0, cuantos);
+    }));
     const filas = [];
-    movs.filter((m) => m.centimos < 0 && !m.pendiente && m.fecha >= inicio).sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((m) => {
-      const k = clave(m);
-      vistos[k] = (vistos[k] || 0) + 1;
-      if (vistos[k] <= (hay[k] || 0)) return;
+    faltan.sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((m) => {
       ultimo++;
       filas.push(['B' + String(ultimo).padStart(3, '0'), fechaSerial_(m.fecha), m.texto, -m.centimos / 100, 'revisar', '', ahoraSerial_(),   // v1
                   m.privado ? JSON.stringify({ privado: 1 }) : '', '']);
@@ -152,6 +158,31 @@ function ponerPropuesta_(libro, cambios) {
       if (fila > 0) h.getRange(fila, BDJ_COL_.PROPUESTA).setValue(Object.keys(propuesta).length ? JSON.stringify(propuesta) : '');
     });
   });
+}
+
+/**
+ * Fase 38, una sola vez desde el editor: pone el nombre del comercio a los gastos guardados con el texto largo del banco y avisa de los que
+ * pueden estar dos veces (hasta la fase 38, el mismo pago entraba otra vez al asentarse). No borra nada: eso lo decide una persona en la app.
+ */
+function arreglarBandeja() {
+  const libro = libro_();   // v1
+  const movs = libro.getSheetByName('Movimientos');
+  const filas = leerBandeja_(libro);
+  const iguales = (f) => filas.filter((x) => x.fecha === f.fecha && x.centimos === f.centimos && mismoComercio_(x.texto, f.texto));   // Banco.gs
+  const vivos = filas.filter((f) => f.estado === 'gasto' && f.enlace && buscarFilaPorId_(movs, f.enlace) > 0);   // v1
+  let cambiados = 0;
+  conBloqueo_(() => vivos.forEach((f) => {   // v1
+    const celda = movs.getRange(buscarFilaPorId_(movs, f.enlace), COLM.CONCEPTO);   // v1
+    if (String(celda.getValue()).indexOf(' // ') < 0) return;
+    const nombre = iguales(f).pop().texto.slice(0, REN_MAX_);   // Renombrar.gs. El último es el ya asentado, si ha llegado: el más limpio
+    celda.setValue(nombre);
+    cambiados++;
+    Logger.log('✅ ' + f.enlace + ' → «' + nombre + '»');
+  }));
+  const dobles = vivos.filter((f) => iguales(f).some((x) => x !== f && vivos.indexOf(x) >= 0 && vivos.indexOf(x) < vivos.indexOf(f)));
+  dobles.forEach((f) => Logger.log('⚠️ Puede estar dos veces: «' + f.texto + '» del ' + textoDia_(f.fecha) + ' (' + textoEuros_(f.centimos / 100) +   // Guardar.gs, Ingresos.gs
+                                   '), ' + f.enlace + '. Si ese día solo pagaste una vez, elimina uno en la app.'));
+  Logger.log('== ' + cambiados + ' nombre(s) arreglado(s) · ' + dobles.length + ' posible(s) doble(s). No se ha borrado nada.');
 }
 
 /* ---------- Resolver solo y proponer ---------- */
@@ -562,6 +593,10 @@ function probarBandeja() {
     const n1 = apuntarMovimientosBanco_(libro, lote, sumarDias_(mes.inicio, -7));
     const n2 = apuntarMovimientosBanco_(libro, lote, sumarDias_(mes.inicio, -7));
     log(n1 === 5 && n2 === 0, 'Entran 5 (dos iguales son dos; ni pendientes, ni entradas, ni anteriores) y al releer, ' + n2);
+
+    const asentado = lote.map((m) => Object.assign({}, m, { texto: m.texto + ' BARCELONA' }));
+    const n3 = apuntarMovimientosBanco_(libro, asentado, sumarDias_(mes.inicio, -7));
+    log(n3 === 0, 'El banco cambia el texto al asentar un pago: no entra otra vez (' + n3 + ')');
 
     const r = resolverSolos_(libro, solo);
     log(r.fijos === 1 && r.apuntados === 1 && de('LUZ SA')[0].estado === 'fijo' && de('BAR 12')[0].enlace === cafe && linea(luz).pagado,

@@ -176,7 +176,7 @@ function leerMovimientosBanco_(sesion, desde) {
     } while (sigue && paginas < BAN_MAX_PAGINAS_);
     if (sigue) incompleto = true;
   });
-  return { movs: movs, consultas: consultas, incompleto: incompleto };
+  return { movs: sinRepetirBanco_(movs), consultas: consultas, incompleto: incompleto };
 }
 
 /**
@@ -187,8 +187,35 @@ function textoBanco_(texto) {
 }
 
 /**
- * Un movimiento de la API → { fecha, centimos (negativo si sale dinero), texto, pendiente, referencia, privado } o null si no tiene
- * fecha o importe. privado: un Bizum o una transferencia, que lleva el nombre de una persona (fase 28: no se envía a la IA).
+ * El comercio, sin lo que lo rodea. Un pago reciente llega como «PAGO CON TARJETA EN SUPERMERCADOS // PAGO CON TARJETA // COMERCIO CIUDAD»
+ * y, al asentarse, solo como «COMERCIO». Un detalle sin letras es un número de contrato o de cuenta: se deja el tipo de movimiento.
+ */
+function comercioBanco_(texto) {
+  const partes = String(texto || '').split('//').map((p) => p.trim()).filter((p) => p);
+  if (partes.length < 3) return String(texto || '');
+  return partes.slice(2).filter((p) => /\p{L}/u.test(p))[0] || partes[1];
+}
+
+/** El mismo comercio escrito más corto o más largo: «TIENDA UNO» y «Tienda Uno, Barcelona». */
+function mismoComercio_(a, b) {
+  const [x, y] = [a, b].map((t) => normalizar(t).replace(/[^a-z0-9ñ]+/g, ''));   // v1
+  return x.indexOf(y) === 0 || y.indexOf(x) === 0;
+}
+
+/** Si un pago llega a la vez con sus dos textos, queda el corto. De dos pagos iguales a medio asentar, el segundo entra cuando se asiente. */
+function sinRepetirBanco_(movs) {
+  const usados = [];
+  return movs.filter((m) => {
+    if (!m.largo) return true;
+    const corto = movs.filter((x) => !x.largo && usados.indexOf(x) < 0 && x.fecha === m.fecha && x.centimos === m.centimos && mismoComercio_(x.texto, m.texto))[0];
+    if (corto) usados.push(corto);
+    return !corto;
+  });
+}
+
+/**
+ * Un movimiento de la API → { fecha, centimos (negativo si sale dinero), texto, largo, pendiente, referencia, privado } o null si no tiene
+ * fecha o importe. largo: aún trae el texto de un pago reciente (comercioBanco_). privado: un Bizum o una transferencia, que lleva el nombre de una persona (fase 28: no se envía a la IA).
  */
 function movimientoBanco_(t) {
   const fecha = String(t.booking_date || t.value_date || t.transaction_date || '').slice(0, 10);
@@ -198,7 +225,8 @@ function movimientoBanco_(t) {
   const otra = (sale ? t.creditor : t.debtor) || {};
   const notas = [].concat(t.remittance_information || []).join(' ');
   return { fecha: fecha, centimos: (sale ? -1 : 1) * Math.round(Math.abs(importe) * 100),
-           texto: textoBanco_(otra.name) || textoBanco_(notas) || '(sin texto)',
+           texto: textoBanco_(comercioBanco_(otra.name)) || textoBanco_(comercioBanco_(notas)) || '(sin texto)',
+           largo: (otra.name || notas).split('//').length > 2,
            pendiente: t.status === 'PDNG', referencia: !!t.entry_reference,
            privado: /bizum|transfer|traspaso/.test(normalizar(notas + ' ' + (otra.name || ''))) };   // v1
 }
@@ -378,6 +406,12 @@ function probarEmparejado() {
   const m = movimientoBanco_({ booking_date: '2030-02-01', transaction_amount: { amount: '12.30', currency: 'EUR' }, credit_debit_indicator: 'DBIT',
                                creditor: { name: 'Tienda' }, status: 'BOOK', entry_reference: 'r1' });
   log(textoBanco_('=IMPORTXML("x")') === 'IMPORTXML("x")' && textoBanco_(' +-@ Tienda\n 1 ') === 'Tienda 1', 'Un texto del banco no puede ser una fórmula');
+  const largo = (detalle, euros) => movimientoBanco_({ booking_date: '2030-02-01', transaction_amount: { amount: euros || '12.30' }, credit_debit_indicator: 'DBIT',
+                                                      remittance_information: ['PAGO CON TARJETA EN TIENDAS // PAGO CON TARJETA // ' + detalle] });
+  log(largo('TIENDA & CIA, BCN').texto === 'TIENDA & CIA, BCN' && largo('0182-0000-11').texto === 'PAGO CON TARJETA' && comercioBanco_('Tienda // 2') === 'Tienda // 2',
+      'De un texto largo queda el comercio, y nunca un número de contrato');
+  log(sinRepetirBanco_([largo('TIENDA, BCN'), m]).length === 1 && sinRepetirBanco_([largo('TIENDA, BCN'), largo('TIENDA, BCN'), m]).length === 2 &&
+      sinRepetirBanco_([largo('OTRA'), m]).length === 2 && sinRepetirBanco_([largo('TIENDA', '9.00'), m]).length === 2, 'El mismo pago con sus dos textos es uno solo');
   log(m.centimos === -1230 && m.texto === 'Tienda' && !m.pendiente && m.referencia && movimientoBanco_({ booking_date: 'mal' }) === null,
       'Un movimiento del banco se traduce, y uno sin fecha se salta');
 }

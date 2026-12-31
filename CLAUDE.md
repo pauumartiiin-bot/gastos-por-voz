@@ -199,8 +199,8 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
   deshace la última acción). Se oculta a los 8 s (`MS_NOTIFICACION`) o al deslizarla hacia abajo (fase 18.1).
 
 ## Estado actual
-Versión 2.31 (fase 37, cambiar cada cuánto se cobra un gasto fijo), hecha. La 2.22 (fase 28, «Por revisar») sigue en pruebas.
-Falta la fase 28 con el banco real, y medir cuánto tarda en salir una compra (fase 27).
+Versión 2.31 (fase 37, cambiar cada cuánto se cobra un gasto fijo), hecha. La fase 28 («Por revisar») ya funciona con el banco real: un pago con tarjeta sale en la lectura de esa misma tarde.
+En pruebas, la fase 38 (solo servidor): el mismo pago ya no entra dos veces cuando el banco le cambia el texto.
 Las decisiones y las pruebas de cada fase están en `docs/HISTORIAL.md`: cuando aquí pone «Fase N», es allí. Antes de cambiar
 una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la versión y lo pendiente.
 
