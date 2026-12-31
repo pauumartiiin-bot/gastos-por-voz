@@ -1171,3 +1171,24 @@ details[open] > summary > .cajon-flecha { margin-top: 5px; transform: rotate(225
 .carga-marca strong { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; }
 .carga-marca p { min-height: 22px; margin: -6px 0 0; font-size: 15px; }
 @media (prefers-reduced-motion: reduce) { .carga-agua, .carga-agua svg { animation: none; } .carga-agua { transform: translateY(40%); } }
+
+/* ---------- Solo en vertical ---------- */
+
+/* iOS ignora «orientation» del manifiesto y no deja bloquear el giro: en un móvil en horizontal se tapa la app. Debajo sigue todo igual,
+   con el mismo ancho que en vertical para que al volver la página esté donde estaba. */
+.girar { display: none; }
+@media (orientation: landscape) and (max-height: 500px) and (hover: none) and (pointer: coarse) {
+  .girar {
+    position: fixed; inset: 0; z-index: 300; touch-action: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    background: var(--fondo); color: var(--texto); text-align: center;
+  }
+  .girar svg { width: 56px; height: 56px; margin-bottom: 8px; color: var(--primario); animation: girar 2.4s ease-in-out infinite; }
+  .girar strong { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+  .girar p { margin: 0; color: var(--secundario); }
+  .app { max-width: 100vh; }
+  dialog, dialog * { visibility: hidden !important; }   /* un panel abierto va por encima de todo, también del aviso */
+  dialog::backdrop { opacity: 0; }
+}
+@keyframes girar { 0%, 25% { transform: rotate(-90deg); } 60%, 100% { transform: rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .girar svg { animation: none; } }

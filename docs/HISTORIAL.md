@@ -13,6 +13,8 @@
 Probado en local: la parte nueva de las pruebas (al abrir, a medias, a cero, pasado y sin gastar) y la batería completa.
 - **Arreglo 7.37.1 (visto por Pau en el iPhone):** al mover, los depósitos saltaban arriba, encima de la cabecera. Venía de la fase 36: al quitar el fondo antiguo se fue también el `position: relative` de `#zona-depositos`, desde
   donde se contaba su sitio. Ahora cada caja es su propia referencia (`.depositos`). Las pruebas de mover solo miraban el orden final; la nueva mide que, al empezar, ninguno se mueva de donde estaba.
+- **7.37.2, solo en vertical (pedido por Pau):** iOS no deja bloquear el giro de una app web (ignora `orientation` del manifiesto y no tiene `screen.orientation.lock`). En un móvil en horizontal, `.girar` tapa la app con «Gira el móvil»;
+  lo decide el CSS. Debajo sigue todo igual: el panel abierto, lo escrito y el punto de la página. Se descartó girar la app entera con CSS: los paneles y el arrastre van por coordenadas de la pantalla y se romperían.
 
 **Fase 38 — El mismo pago del banco, una sola vez (solo servidor) — en pruebas.** La app no cambia. Primeros tres días de la fase 28 con el banco real:
 - **Lo que fue bien:** los pagos con tarjeta salen en la lectura de esa misma tarde; los 5 cargos fijos que la app resolvió sola eran correctos, y las categorías que propuso Haiku para los comercios nuevos se aceptaron.
