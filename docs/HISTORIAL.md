@@ -4,6 +4,18 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
+**Fase 38 — El mismo pago del banco, una sola vez (solo servidor) — en pruebas.** La app no cambia. Primeros tres días de la fase 28 con el banco real:
+- **Lo que fue bien:** los pagos con tarjeta salen en la lectura de esa misma tarde; los 5 cargos fijos que la app resolvió sola eran correctos, y las categorías que propuso Haiku para los comercios nuevos se aceptaron.
+- **El fallo:** 8 pagos entraron dos veces. El banco los da primero con un texto largo («PAGO CON TARJETA EN SUPERMERCADOS // PAGO CON TARJETA // COMERCIO CIUDAD») y, uno o dos días después, ya asentados, solo con el
+  nombre del comercio. La clave para no repetir incluía el texto. Además, el texto se cortaba a 80 caracteres antes de llegar al comercio, y ese era el nombre que se guardaba.
+- **Ahora** se cuentan los del mismo día e importe, sin mirar el texto (`apuntarMovimientosBanco_`): solo entra la diferencia, y el texto ayuda a elegir cuál falta. Si una lectura trae el mismo pago con sus dos textos, queda el corto
+  (`sinRepetirBanco_`). De dos pagos iguales a medio asentar, el segundo puede tardar un día más en salir: mejor tarde que doble.
+- `comercioBanco_` saca el comercio del texto largo, también de las filas ya guardadas. Un detalle sin letras (un número de contrato) no se guarda ni se envía a Haiku.
+- `arreglarBandeja()`, una sola vez: pone nombre a los gastos guardados con el texto largo y avisa de los posibles dobles. No borra nada.
+- **Límite conocido:** si el banco cambiara también el día al asentar un pago, entraría otra vez. En los 8 casos vistos, el día no cambió.
+- **Por qué no lo vieron las pruebas:** el banco simulado daba siempre el mismo texto. Ahora `probarBandeja()` y `probarEmparejado()` incluyen el cambio.
+Probado en local, también sobre una copia de la hoja: releer los tres días no añade nada.
+
 **Fase 37 — Cambiar cada cuánto se cobra un gasto fijo (v2.31) — hecha.** `?v=` 7.36.0. Pedida por Pau: un gasto cada 2 meses que pasa a ser mensual. El ritmo solo se elegía al crear el gasto. En Apps Script cambia
 `Guardar.gs`; ni la hoja ni la v1 se tocan.
 - **Ficha:** la línea «Se cobra» (cada mes, 2, 3, 4 o 6 meses, y cada año) en los mensuales y anuales que no son presupuesto. Al cambiarla sale «Próximo cobro», con una fecha propuesta: el último cobro más el ritmo
