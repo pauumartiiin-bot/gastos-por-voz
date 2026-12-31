@@ -687,7 +687,7 @@ input[type="checkbox"]:checked, input[type="radio"]:checked {
 /* ---------- Depósitos de «Mes» (fase 29) ---------- */
 
 /* Dos por fila; con presupuesto (y el ahorro), la fila entera. Quién ocupa qué lo decide anchosDepositos (depositos.js). */
-.depositos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.depositos { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }   /* al moverlos, su sitio se cuenta desde aquí */
 .depositos > .vacio { grid-column: 1 / -1; margin: 6px 4px; }
 .deposito {
   --agua-atras: color-mix(in oklab, var(--tono) 50%, #FFFFFF);
