@@ -6,7 +6,7 @@ y el código lo valida antes de guardarlo en Google Sheets. Nada se guarda sin q
 <p align="center">
   <img src="docs/dictar-claro.png" alt="Vista previa de un gasto dictado, en tema claro" width="250">
   &nbsp;
-  <img src="docs/inicio-claro.png" alt="Inicio: restante, ingreso, previsto y por pagar sobre el agua, y debajo el ahorro y cada categoría como depósitos que se llenan" width="250">
+  <img src="docs/inicio-claro.png" alt="Inicio: restante, ingreso, previsto y por pagar sobre el agua, y debajo el ahorro y cada categoría como depósitos de agua" width="250">
   &nbsp;
   <img src="docs/calendario-claro.png" alt="Mes: un calendario en el que cada día se llena según lo gastado, en lila, y lo que falta por pagar, en rosa" width="250">
   &nbsp;
@@ -176,8 +176,8 @@ de la siguiente. Sin nómina apuntada, es el mes natural. Los gastos puntuales v
 recurrentes siguen por mes natural, porque casi todos se cobran el día 1. Un gasto puntual puede cambiar de mes al
 apuntar la nómina, así que su marca de «pendiente» va con el gasto y no con el mes.
 
-**Depósitos que se colocan como widgets.** Cada categoría es un depósito: el agua es lo ya gastado de lo previsto, y si te pasas
-se desborda. El del ahorro está siempre, con el objetivo marcado. El ahorro y las categorías con presupuesto van fijos; el resto, en
+**Depósitos que se colocan como widgets.** Cada categoría es un depósito: con presupuesto, el agua es lo que queda:
+empieza lleno y se vacía al gastar. Sin él, lo ya pagado. El del ahorro está siempre, con el objetivo marcado. El ahorro y las categorías con presupuesto van fijos; el resto, en
 una fila que se desliza. Al tocar uno sube un panel con sus gastos por días; al mantenerlo
 pulsado, todos tiemblan y se arrastra adonde quieras ([`depositos.js`](depositos.js)). El temblor lo anima la gráfica; el que
 llevas va fijo bajo el dedo; y los que se apartan van con un muelle hacia su sitio, así que cambiar de rumbo a medias no se nota. Para saber dónde va a caer, prueba el depósito en cada sitio posible y elige el más cercano. El orden se guarda en el móvil.
@@ -395,6 +395,7 @@ acabaría en «Nora»; por eso la frase solo nombra la categoría elegida.
 | Todo se edita en el mismo panel, que sube desde abajo | Desplegar el editor dentro de cada lista, como al principio | La lista no se mueve mientras escribes, y hay un solo camino que probar en vez de tres |
 | Dos pantallas: «Inicio» (cómo voy) y «Mes» (qué pasó y cuándo) | Una sola con todo, que es lo que tuve primero | Cada pantalla contesta una pregunta |
 | El calendario va del 1 al 31 y marca el día en que empieza el mes de nómina | Un calendario de nómina a nómina | Un calendario que empieza el 26 no se reconoce. A cambio, sus sumas no siempre son las de «Inicio» |
+| En un presupuesto, en grande lo que queda, y el agua baja al gastar | En grande lo gastado, y el agua sube (así fue hasta la fase 39) | Antes de comprar, la pregunta es cuánto queda; y así dice lo mismo que el «Restante» de arriba |
 | Al mover depósitos, el temblor en CSS y los muelles en código solo para los que se apartan | Todo en código, que es lo que tuve primero | En el simulador iba a 60 fotogramas por segundo y en el iPhone, a tirones. Con el reparto, la mitad de trabajo por fotograma |
 | El orden de los depósitos, en cada móvil y el mismo para todos los meses | Guardarlo en la hoja, o uno por mes | Cada persona ordena el suyo sin migrar la hoja; con uno por mes habría que recolocarlos cada vez |
 | Casilla de pagado optimista, con vuelta atrás si falla | Esperar a la respuesta del servidor | Respuesta inmediata con un servidor de ~3 s |

@@ -1253,12 +1253,13 @@ function textoVez(g) {
 
 /* ---------- Depósitos (fase 29) ---------- */
 
-// Cada categoría es un depósito: el agua es lo ya gastado de lo previsto. Al tocarlo sube el panel con sus gastos por días. Fase 30: el
+// Cada categoría es un depósito: el agua es lo que queda del presupuesto o, sin él, lo ya pagado. Al tocarlo sube el panel con sus gastos por días. Fase 30: el
 // ahorro (siempre) y las categorías con presupuesto van fijos; el resto son frascos en una fila que se desliza. El icono, el orden y
 // el movimiento están en depositos.js.
 const AGUA_ATRAS = 'M0 14C70 0 130 0 200 14S330 28 400 14V400H0Z';
 const AGUA_DELANTE = 'M0 10C60 22 140 22 200 10S340-2 400 10V400H0Z';
-const NIVEL_LLENO = 61;       // % de la altura con todo gastado: el agua no llega a tapar el nombre. Si te pasas, se desborda.
+const NIVEL_LLENO = 61;         // % de la altura de un frasco con todo pagado: el agua no llega a tapar el nombre
+const PRESUPUESTO_LLENO = 97;   // y de un presupuesto sin gastar
 
 // Sin orden guardado: el ahorro, las categorías con presupuesto y el resto, como en la hoja.
 function depositosPorDefecto() {
@@ -1314,6 +1315,16 @@ function aguaDeposito(nivel) {
   return agua;
 }
 
+// El agua va de donde está ahora (aunque se repinte a medio camino) a su nivel; la primera vez, desde arriba. La mueve el CSS.
+function vaciarAgua(agua, id, nivel) {
+  const antes = $('depositos-fijos').querySelector('.deposito[data-deposito="' + CSS.escape(id) + '"] .agua');
+  const alto = antes && antes.parentElement.offsetHeight;
+  const desde = !antes ? PRESUPUESTO_LLENO : alto ? antes.offsetHeight / alto * 100 : nivel;
+  agua.classList.toggle('primera', !antes);   // espera a que se vaya la pantalla de carga
+  agua.style.setProperty('--nivel-deposito', desde.toFixed(1) + '%');
+  requestAnimationFrame(() => requestAnimationFrame(() => agua.style.setProperty('--nivel-deposito', nivel.toFixed(1) + '%')));
+}
+
 function cabezaDeposito(nombre, icono) {
   const cabeza = crear('span', 'deposito-nombre');
   cabeza.append(icono ? trazoSvg(ICONOS_DEPOSITO[icono], '0 0 24 24') : crear('span', 'deposito-inicial', nombre[0].toUpperCase()),
@@ -1331,32 +1342,36 @@ function sumaImportes(l) {
   return Math.round(l.reduce((s, x) => s + x.importe, 0) * 100) / 100;
 }
 
-// Lo que enseña el depósito de una categoría: { gastado, notas, nivel, pasado }.
+// Lo que enseña el depósito de una categoría: { cifra, palabra, nota, nivel }. Con presupuesto (fase 39), lo que queda: empieza lleno y se
+// vacía al gastar. Sin él, lo que suma, y el agua es lo ya pagado.
 function resumenCategoria(k) {
   const lineas = [...k.reglas.filter((g) => g.tipo !== 'presupuesto' && !g.sin_cargo), ...k.movimientos];
-  const suma = sumaImportes;
-  const gastado = suma(lineas);
   const porPagar = lineas.filter((x) => !x.pagado).length;
-  const conTope = k.presupuesto > 0;
-  const pasado = conTope && k.puntuales > k.presupuesto;
+  const notas = porPagar ? [porPagar + ' por pagar'] : [];
 
-  const notas = [];
-  if (pasado) notas.push('Te has pasado ' + euros(Math.round((k.puntuales - k.presupuesto) * 100) / 100));
-  else if (conTope) notas.push('Quedan ' + euros(k.disponible) + ' de ' + euros(k.presupuesto));
-  if (porPagar) notas.push(porPagar + ' por pagar');
-  if (!notas.length) notas.push(lineas.length ? lineas.length + (lineas.length === 1 ? ' gasto' : ' gastos') : 'Este mes no');
+  if (k.presupuesto > 0) {
+    const queda = Math.round((k.presupuesto - k.puntuales) * 100) / 100;
+    notas.unshift('Gastado ' + euros(k.puntuales) + ' de ' + euros(k.presupuesto));
+    return { cifra: queda, palabra: queda < 0 ? '' : 'quedan', nota: notas.join(' · '), nivel: PRESUPUESTO_LLENO * Math.max(0, queda / k.presupuesto) };
+  }
 
-  // Con presupuesto, lo gastado de lo previsto; sin él, lo pagado de lo que hay.
-  const parte = conTope ? gastado / k.total : gastado > 0 ? suma(lineas.filter((x) => x.pagado)) / gastado : 0;
-  return { gastado, nota: notas.join(' · '), nivel: pasado ? 100 : NIVEL_LLENO * Math.min(1, parte), pasado };
+  const total = sumaImportes(lineas);
+  if (!porPagar) notas.push(lineas.length ? lineas.length + (lineas.length === 1 ? ' gasto' : ' gastos') : 'Este mes no');
+  return { cifra: total, palabra: '', nota: notas.join(' · '), nivel: total > 0 ? NIVEL_LLENO * sumaImportes(lineas.filter((x) => x.pagado)) / total : 0 };
 }
 
 function depositoCategoria(k) {
   const { icono, tono } = aspectoDeposito(k.nombre);
-  const { gastado, nota, nivel, pasado } = resumenCategoria(k);
-  const d = deposito(k.nombre, k.nombre, icono, euros(gastado), nota, nivel);
+  const { cifra, palabra, nota, nivel } = resumenCategoria(k);
+  const d = deposito(k.nombre, k.nombre, icono, euros(cifra), nota, nivel);
+  if (k.presupuesto > 0) {
+    if (palabra) d.querySelector('strong').append(' ', crear('small', null, palabra));
+    d.classList.add('se-vacia');
+    d.classList.toggle('vacio-del-todo', cifra <= 0);
+    d.classList.toggle('pasado', cifra < 0);
+    vaciarAgua(d.querySelector('.agua'), k.nombre, nivel);
+  }
   d.classList.add('tono-' + tono);
-  d.classList.toggle('pasado', pasado);
   d.querySelector('button').addEventListener('click', () => abrirCategoria(k.nombre));
   return d;
 }
@@ -1368,8 +1383,8 @@ function abrirCategoria(nombre) {
     titulo: nombre,
     sub: () => {
       if (!actual()) return 'Este mes no';
-      const { gastado, nota } = resumenCategoria(actual());
-      return euros(gastado) + ' · ' + nota;
+      const { cifra, palabra, nota } = resumenCategoria(actual());
+      return (palabra ? 'Quedan ' : '') + euros(cifra) + ' · ' + nota;
     },
     contenido: () => (actual() ? dentroDeposito(actual(), mesDatos) : crear('p', 'vacio', 'Este mes no tiene gastos.'))
   });

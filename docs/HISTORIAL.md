@@ -4,6 +4,14 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
+**Fase 39 — Los presupuestos se vacían (v2.32) — en pruebas en el iPhone.** `?v=` 7.37.0. Solo la app. Pedida por Pau, con maqueta.
+- **Antes**, en grande lo gastado y el agua subía. **Ahora**, en grande lo que queda («62,50 € quedan»), debajo «Gastado 137,50 € de 200,00 €», y el agua empieza arriba y baja. Dice lo mismo que el «Restante» de la cabecera.
+- **Si te pasas:** sin agua, la cifra en negativo y en rojo, y un borde rosa. Antes el depósito se llenaba entero.
+- **Los demás, igual:** sin presupuesto no hay un «lo que queda» útil (con todo pagado, casi todos enseñarían 0,00 €), y en el ahorro la meta es llenar. Se probó en la maqueta y Pau eligió dejarlos.
+- `vaciarAgua`: el agua sale de donde está en pantalla, también si se repinta a medio camino (al abrir se pinta la copia y después lo nuevo). La primera vez sale llena y espera a que se vaya la pantalla de carga. La mueve el CSS; con
+  «Reducir movimiento», no se anima.
+Probado en local: la parte nueva de las pruebas (al abrir, a medias, a cero, pasado y sin gastar) y la batería completa.
+
 **Fase 38 — El mismo pago del banco, una sola vez (solo servidor) — en pruebas.** La app no cambia. Primeros tres días de la fase 28 con el banco real:
 - **Lo que fue bien:** los pagos con tarjeta salen en la lectura de esa misma tarde; los 5 cargos fijos que la app resolvió sola eran correctos, y las categorías que propuso Haiku para los comercios nuevos se aceptaron.
 - **El fallo:** 8 pagos entraron dos veces. El banco los da primero con un texto largo («PAGO CON TARJETA EN SUPERMERCADOS // PAGO CON TARJETA // COMERCIO CIUDAD») y, uno o dos días después, ya asentados, solo con el

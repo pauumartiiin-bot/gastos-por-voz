@@ -161,7 +161,8 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
 ## Diseño (fase 6.3)
 - **Inicio y Mes (fase 30).** «Inicio» (`vista-inicio`, lo que hasta la 29 era «Mes»: sus ids siguen siendo `mes-…`) dice cómo voy; «Mes»
   (`vista-calendario`), qué pasó y cuándo. Dictar y añadir, en el panel `#anadir` del botón central. Tras cualquier cambio, `refrescarTodo()`.
-- **Depósitos en «Inicio» (fase 29).** Cada categoría y el ahorro son depósitos; el nivel del agua es un dato. `anchosDepositos` es la
+- **Depósitos en «Inicio» (fase 29).** Cada categoría y el ahorro son depósitos; el nivel del agua es un dato: con presupuesto, lo que queda (fase 39: se vacía, `vaciarAgua`);
+  sin él, lo ya pagado; en el ahorro, el progreso. `anchosDepositos` es la
   única regla de la rejilla. Con presupuesto (y el ahorro), fijos; el resto, en la fila que se desliza. Mientras se mueven, no se
   repintan (`repintarMesPendiente`). El arrastre: el temblor es CSS, el que se lleva va en `position: fixed` y los mensajes de carga no
   ocupan sitio (moverían la página). Las listas de gastos van en el panel `#panel`
@@ -199,7 +200,7 @@ SEGURIDAD.md            lista de comprobación de seguridad y resultado del últ
   deshace la última acción). Se oculta a los 8 s (`MS_NOTIFICACION`) o al deslizarla hacia abajo (fase 18.1).
 
 ## Estado actual
-Versión 2.31 (fase 37, cambiar cada cuánto se cobra un gasto fijo), hecha. La fase 28 («Por revisar») ya funciona con el banco real: un pago con tarjeta sale en la lectura de esa misma tarde.
+Versión 2.32 (fase 39, los presupuestos se vacían), en pruebas en el iPhone. La fase 28 («Por revisar») ya funciona con el banco real: un pago con tarjeta sale en la lectura de esa misma tarde.
 En pruebas, la fase 38 (solo servidor): el mismo pago ya no entra dos veces cuando el banco le cambia el texto.
 Las decisiones y las pruebas de cada fase están en `docs/HISTORIAL.md`: cuando aquí pone «Fase N», es allí. Antes de cambiar
 una función, lee su fase. Lo nuevo se apunta en ese archivo; aquí, solo la versión y lo pendiente.
