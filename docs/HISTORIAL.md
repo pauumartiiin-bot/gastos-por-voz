@@ -4,20 +4,20 @@
 > Este repositorio es público: aquí tampoco se escriben datos reales de nadie (importes, sueldo, compras, nombres).
 
 ## Estado actual
-**Fase 40 — Icono nuevo: una cartera con agua (v2.33) — en pruebas en el iPhone.** `?v=` 7.38.0. Solo la app. Elegido con maquetas a tamaño real: cuatro iconos con el euro, cuatro logos, cinco en estilos distintos y seis carteras → «Llena», la
+**Fase 40 — Icono nuevo: una cartera con agua (v2.33) — hecha.** `?v=` 7.38.0. Solo la app. Elegido con maquetas a tamaño real: cuatro iconos con el euro, cuatro logos, cinco en estilos distintos y seis carteras → «Llena», la
 cartera transparente en la que se ve cuánta agua queda.
 - **Claro u oscuro:** Pau pidió que el icono siga al tema de la app. No he encontrado ninguna forma documentada de que iOS lo cambie en una app web (la especificación del manifiesto tiene `color_scheme_dark`; en WebKit consta como petición abierta,
-  y solo para colores). iOS copia el icono al añadir la app a la pantalla de inicio, así que `aplicarTema` deja puesto el del tema de ese momento. Sin comprobar en un iPhone que lo lea así.
+  y solo para colores). iOS copia el icono al añadir la app a la pantalla de inicio, así que `aplicarTema` deja puesto el del tema de ese momento. Confirmado por Pau en el iPhone: propone el claro o el oscuro según el tema.
 - **La pantalla de carga** sí cambia siempre: es CSS.
 - Para ver el icono nuevo hay que quitar la app de la pantalla de inicio y volver a añadirla (pide el token y pierde el orden de los depósitos).
 
-**Fase 39 — Los presupuestos se vacían (v2.32) — en pruebas en el iPhone.** `?v=` 7.37.0. Solo la app. Pedida por Pau, con maqueta.
+**Fase 39 — Los presupuestos se vacían (v2.32) — hecha.** `?v=` 7.37.0. Solo la app. Pedida por Pau, con maqueta.
 - **Antes**, en grande lo gastado y el agua subía. **Ahora**, en grande lo que queda («62,50 € quedan»), debajo «Gastado 137,50 € de 200,00 €», y el agua empieza arriba y baja. Dice lo mismo que el «Restante» de la cabecera.
 - **Si te pasas:** sin agua, la cifra en negativo y en rojo, y un borde rosa. Antes el depósito se llenaba entero.
 - **Los demás, igual:** sin presupuesto no hay un «lo que queda» útil (con todo pagado, casi todos enseñarían 0,00 €), y en el ahorro la meta es llenar. Se probó en la maqueta y Pau eligió dejarlos.
 - `vaciarAgua`: el agua sale de donde está en pantalla, también si se repinta a medio camino (al abrir se pinta la copia y después lo nuevo). La primera vez sale llena y espera a que se vaya la pantalla de carga. La mueve el CSS; con
   «Reducir movimiento», no se anima.
-Probado en local: la parte nueva de las pruebas (al abrir, a medias, a cero, pasado y sin gastar) y la batería completa.
+Probado en local: la parte nueva de las pruebas (al abrir, a medias, a cero, pasado y sin gastar) y la batería completa. Confirmado por Pau en el iPhone, con los dos arreglos de abajo.
 - **Arreglo 7.37.1 (visto por Pau en el iPhone):** al mover, los depósitos saltaban arriba, encima de la cabecera. Venía de la fase 36: al quitar el fondo antiguo se fue también el `position: relative` de `#zona-depositos`, desde
   donde se contaba su sitio. Ahora cada caja es su propia referencia (`.depositos`). Las pruebas de mover solo miraban el orden final; la nueva mide que, al empezar, ninguno se mueva de donde estaba.
 - **7.37.2, solo en vertical (pedido por Pau):** iOS no deja bloquear el giro de una app web (ignora `orientation` del manifiesto y no tiene `screen.orientation.lock`). En un móvil en horizontal, `.girar` tapa la app con «Gira el móvil»;
