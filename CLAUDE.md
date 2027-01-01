@@ -152,7 +152,8 @@ backend/Excepciones.gs  fases 23, 24 y 33: las veces y el importe (o el de cada 
 backend/Banco.gs        fase 27: conexión con el banco (solo lectura) y emparejado con la hoja; se copia a mano
 backend/Bandeja.gs      fase 28: «Por revisar», los gastos que llegan del banco (pestaña Banco, dos lecturas al día); se copia a mano
 banco.html, banco.js    fase 27: a donde vuelve el banco tras dar permiso; solo enseña el código para copiarlo
-docs/                   capturas del README (generadas con datos inventados) e HISTORIAL.md (fases, decisiones y pruebas)
+404.html, 404.css      página de error, con las direcciones desde la raíz
+docs/                   capturas del README y compartir.jpg, la imagen del enlace (con datos inventados), e HISTORIAL.md (fases, decisiones y pruebas)
 CLAUDE.md               este archivo
 README.md               README de portfolio (fase 6.5)
 SEGURIDAD.md            lista de comprobación de seguridad y resultado del último repaso
